@@ -1,0 +1,37 @@
+import type { Metadata, Viewport } from "next";
+import "@fontsource-variable/outfit";
+import "@fontsource-variable/cinzel";
+import "./globals.css";
+import { Header } from "@/components/Header";
+import { BottomNav } from "@/components/BottomNav";
+import { Footer } from "@/components/Footer";
+
+const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
+
+export const metadata: Metadata = {
+  metadataBase: new URL(siteUrl),
+  title: { default: "CINEBOX | Filmes e séries", template: "%s | CINEBOX" },
+  description: "CINEBOX: sua plataforma de filmes e séries.",
+  applicationName: "CINEBOX",
+  openGraph: { siteName: "CINEBOX", type: "website", locale: "pt_BR" },
+};
+
+export const viewport: Viewport = {
+  themeColor: "#050505",
+  colorScheme: "dark",
+  width: "device-width",
+  initialScale: 1,
+};
+
+export default function RootLayout({ children }: LayoutProps<"/">) {
+  return (
+    <html lang="pt-BR" className="h-full">
+      <body className="flex min-h-full flex-col">
+        <Header />
+        <div className="flex-1 pb-20 md:pb-0">{children}</div>
+        <Footer />
+        <BottomNav />
+      </body>
+    </html>
+  );
+}
