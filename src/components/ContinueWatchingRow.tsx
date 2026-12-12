@@ -11,6 +11,7 @@ import type { TitleCardData } from "@/lib/catalog";
 export type ContinueItem = {
   position_seconds: number;
   duration_seconds: number | null;
+  completed?: boolean;
   titles: TitleCardData;
 };
 
@@ -33,8 +34,9 @@ export async function fetchContinueItems(limit = 12): Promise<ContinueItem[] | n
 export function ContinueCard({ item }: { item: ContinueItem }) {
   const t = item.titles;
   const src = bannerUrl(t, "w780") ?? posterUrl(t, "w500");
-  const pct =
-    item.duration_seconds && item.duration_seconds > 0
+  const pct = item.completed
+    ? 100
+    : item.duration_seconds && item.duration_seconds > 0
       ? Math.min(100, Math.round((item.position_seconds / item.duration_seconds) * 100))
       : 0;
   return (
@@ -58,7 +60,7 @@ export function ContinueCard({ item }: { item: ContinueItem }) {
         </div>
       </div>
       <p className="mt-2 line-clamp-1 text-sm font-medium text-zinc-100">{t.title}</p>
-      <p className="text-xs text-zinc-500">{pct}% assistido</p>
+      <p className="text-xs text-zinc-500">{item.completed ? "Assistido" : `${pct}% assistido`}</p>
     </Link>
   );
 }

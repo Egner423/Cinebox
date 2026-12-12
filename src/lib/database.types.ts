@@ -86,6 +86,9 @@ export type VideoSourceRow = {
 export type ProfileRow = {
   id: string;
   display_name: string | null;
+  username: string | null;
+  premium_until: string | null;
+  is_blocked: boolean;
   role: "user" | "admin";
   created_at: string;
   updated_at: string;
@@ -102,6 +105,96 @@ export type WatchHistoryRow = {
   completed: boolean;
   updated_at: string;
 };
+
+export type PlanRow = {
+  id: string;
+  name: string;
+  days: number;
+  price_cents: number;
+  sort_order: number;
+  is_active: boolean;
+};
+
+export type AppSettingRow = { key: string; value: string; is_public: boolean; updated_at: string };
+
+export type PaymentRow = {
+  id: string;
+  user_id: string;
+  plan_id: string;
+  plan_days: number;
+  amount_cents: number;
+  status: "pending" | "approved" | "rejected";
+  receipt_path: string;
+  user_note: string | null;
+  reject_reason: string | null;
+  created_at: string;
+  reviewed_at: string | null;
+  reviewed_by: string | null;
+};
+
+export type AdRow = {
+  id: string;
+  title: string;
+  description: string | null;
+  media_type: "image" | "video";
+  media_path: string;
+  duration_seconds: number;
+  link_url: string | null;
+  is_active: boolean;
+  sort_order: number;
+  created_at: string;
+  updated_at: string;
+};
+
+export type AdViewRow = {
+  id: string;
+  user_id: string;
+  ad_id: string | null;
+  title_id: string;
+  episode_id: string | null;
+  required_seconds: number;
+  started_at: string;
+  completed_at: string | null;
+};
+
+export type WatchGrantRow = {
+  id: string;
+  user_id: string;
+  title_id: string;
+  episode_id: string | null;
+  ad_view_id: string | null;
+  expires_at: string;
+  created_at: string;
+};
+
+export type AdStartResult =
+  | { required: false; has_video?: boolean }
+  | {
+      required: true;
+      view_id: string;
+      ad: Pick<
+        AdRow,
+        "title" | "description" | "media_type" | "media_path" | "duration_seconds" | "link_url"
+      >;
+    };
+
+export type AdminStats = {
+  users_total: number;
+  users_premium: number;
+  users_free: number;
+  payments_pending: number;
+  payments_approved: number;
+  payments_rejected: number;
+  ads_total: number;
+  ads_active: number;
+  ad_plays: number;
+  ad_completions: number;
+};
+
+export type AdminUserRow = Pick<
+  ProfileRow,
+  "id" | "username" | "display_name" | "role" | "premium_until" | "is_blocked" | "created_at"
+> & { email: string };
 
 export type Database = {
   __InternalSupabase: { PostgrestVersion: "17.1" };
@@ -136,6 +229,18 @@ export type Database = {
         ]
       >;
       profiles: Table<ProfileRow, "id">;
+      plans: Table<PlanRow, "id" | "name" | "days" | "price_cents">;
+      app_settings: Table<AppSettingRow, "key">;
+      payments: Table<
+        PaymentRow,
+        "user_id" | "plan_id" | "plan_days" | "amount_cents" | "receipt_path",
+        [
+          FK<"payments_plan_id_fkey", "plan_id", "plans">,
+        ]
+      >;
+      ads: Table<AdRow, "title" | "media_type" | "media_path" | "duration_seconds">;
+      ad_views: Table<AdViewRow, "user_id" | "title_id" | "required_seconds">;
+      watch_grants: Table<WatchGrantRow, "user_id" | "title_id" | "expires_at">;
       my_list: Table<
         MyListRow,
         "user_id" | "title_id",
@@ -151,7 +256,31 @@ export type Database = {
       >;
     };
     Views: { [_ in never]: never };
-    Functions: { [_ in never]: never };
+    Functions: {
+      request_payment: {
+        Args: { p_plan_id: string; p_receipt_path: string; p_note?: string | null };
+        Returns: string;
+      };
+      review_payment: {
+        Args: { p_payment_id: string; p_approve: boolean; p_reason?: string | null };
+        Returns: string | null;
+      };
+      start_ad: {
+        Args: { p_title_id: string; p_episode_id?: string | null };
+        Returns: AdStartResult;
+      };
+      complete_ad: {
+        Args: { p_view_id: string };
+        Returns: { ok: boolean; remaining_seconds?: number };
+      };
+      admin_stats: { Args: Record<string, never>; Returns: AdminStats };
+      admin_list_users: {
+        Args: { p_search?: string | null; p_limit?: number; p_offset?: number };
+        Returns: AdminUserRow[];
+      };
+      admin_set_blocked: { Args: { p_user_id: string; p_blocked: boolean }; Returns: undefined };
+      admin_adjust_premium: { Args: { p_user_id: string; p_days: number }; Returns: string | null };
+    };
     Enums: { [_ in never]: never };
     CompositeTypes: { [_ in never]: never };
   };

@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { ChevronLeft, ChevronRight, SearchX } from "lucide-react";
+import { SearchX } from "lucide-react";
+import { Pager } from "@/components/Pager";
 import { TitleCard } from "@/components/TitleCard";
 import {
   PAGE_SIZE,
@@ -89,23 +90,7 @@ export async function CatalogView({
         </ul>
       )}
 
-      {(query.page > 1 || hasMore) && (
-        <nav aria-label="Paginação" className="mt-10 flex items-center justify-center gap-3">
-          {query.page > 1 && (
-            <PageLink href={href(basePath, { ...baseParams, pagina: query.page > 2 ? String(query.page - 1) : undefined })}>
-              <ChevronLeft size={16} /> Anterior
-            </PageLink>
-          )}
-          <span className="text-xs text-zinc-500">
-            Página {query.page} · {PAGE_SIZE} por página
-          </span>
-          {hasMore && (
-            <PageLink href={href(basePath, { ...baseParams, pagina: String(query.page + 1) })}>
-              Próxima <ChevronRight size={16} />
-            </PageLink>
-          )}
-        </nav>
-      )}
+      <Pager basePath={basePath} params={baseParams} page={query.page} hasMore={hasMore} pageSize={PAGE_SIZE} />
     </main>
   );
 }
@@ -121,17 +106,6 @@ function Chip({ href, active, children }: { href: string; active: boolean; child
           ? "border-gold-500 bg-gold-500/15 text-gold-300"
           : "border-white/10 bg-white/5 text-zinc-300 hover:border-white/25 hover:text-white",
       )}
-    >
-      {children}
-    </Link>
-  );
-}
-
-function PageLink({ href, children }: { href: string; children: React.ReactNode }) {
-  return (
-    <Link
-      href={href}
-      className="flex items-center gap-1 rounded-full border border-gold-500/40 px-4 py-2 text-sm text-gold-300 transition hover:bg-gold-500/10 active:scale-95"
     >
       {children}
     </Link>

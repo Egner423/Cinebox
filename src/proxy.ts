@@ -4,7 +4,7 @@ import type { Database } from "@/lib/database.types";
 
 // Áreas que exigem login. A checagem de administrador é feita no servidor
 // (requireAdmin) e no banco (RLS); aqui é apenas um redirecionamento rápido.
-const PROTECTED = ["/minha-lista", "/continuar", "/perfil", "/assistir", "/admin"];
+const PROTECTED = ["/minha-lista", "/continuar", "/perfil", "/premium", "/assistir", "/admin"];
 
 export async function proxy(request: NextRequest) {
   let response = NextResponse.next({ request });
@@ -48,6 +48,7 @@ export const config = {
     "/minha-lista/:path*",
     "/continuar/:path*",
     "/perfil/:path*",
+    "/premium/:path*",
     "/assistir/:path*",
     "/admin/:path*",
   ],

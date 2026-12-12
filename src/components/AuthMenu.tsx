@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { User } from "@supabase/supabase-js";
-import { LogOut, PlayCircle, Shield, UserRound } from "lucide-react";
+import { Crown, LogOut, PlayCircle, Shield, UserRound } from "lucide-react";
 import { getBrowserClient } from "@/lib/supabase/browser";
 
 export function AuthMenu() {
@@ -106,6 +106,11 @@ export function AuthMenu() {
           <MenuLink href="/continuar" icon={<PlayCircle size={16} />} onClick={() => setOpen(false)}>
             Continuar assistindo
           </MenuLink>
+          {!isAdmin && (
+            <MenuLink href="/premium" icon={<Crown size={16} />} onClick={() => setOpen(false)}>
+              Premium
+            </MenuLink>
+          )}
           {isAdmin && (
             <MenuLink href="/admin" icon={<Shield size={16} />} onClick={() => setOpen(false)}>
               Painel administrativo
