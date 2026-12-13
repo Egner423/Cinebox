@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import type Hls from "hls.js";
 import {
   ArrowLeft,
+  Captions,
   Gauge,
   Loader2,
   Maximize,
@@ -14,12 +15,14 @@ import {
   Play,
   RotateCcw,
   RotateCw,
+  Settings,
   SkipForward,
   Volume2,
   VolumeX,
 } from "lucide-react";
 import { getBrowserClient } from "@/lib/supabase/browser";
 import { cn, formatClock } from "@/lib/utils";
+import { enterCinemaMode, exitCinemaMode, hasNativeImmersive } from "@/lib/immersive";
 
 export type PlayerProps = {
   userId: string;
@@ -39,7 +42,9 @@ export type PlayerProps = {
 const SPEEDS = [0.75, 1, 1.25, 1.5, 2];
 
 type WebkitVideo = HTMLVideoElement & { webkitEnterFullscreen?: () => void };
+type Opt = { index: number; label: string };
 type LockableOrientation = ScreenOrientation & { lock?: (o: string) => Promise<void> };
+type MenuName = "speed" | "quality" | "subs" | null;
 
 export function Player(props: PlayerProps) {
   const { userId, titleId, episodeId, title, subtitle, src, format, startAt, backHref, nextHref, nextEpisodeId, nextLabel } =
@@ -50,6 +55,8 @@ export function Player(props: PlayerProps) {
   const hideTimer = useRef(0);
   const playingRef = useRef(false);
   const lastTap = useRef<{ t: number; zone: number } | null>(null);
+  const hlsRef = useRef<Hls | null>(null);
+  const gestureTried = useRef(false);
 
   const [playing, setPlaying] = useState(false);
   const [current, setCurrent] = useState(0);
@@ -62,7 +69,12 @@ export function Player(props: PlayerProps) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [fullscreen, setFullscreen] = useState(false);
-  const [speedOpen, setSpeedOpen] = useState(false);
+  const [menu, setMenu] = useState<MenuName>(null);
+  const [levels, setLevels] = useState<Opt[]>([]);
+  const [level, setLevel] = useState(-1);
+  const [subs, setSubs] = useState<Opt[]>([]);
+  const [sub, setSub] = useState(-1);
+  const [needsTap, setNeedsTap] = useState(false);
   const [upNext, setUpNext] = useState<number | null>(null);
   const [flash, setFlash] = useState<string | null>(null);
 
@@ -121,17 +133,37 @@ export function Player(props: PlayerProps) {
     let hls: Hls | null = null;
     let cancelled = false;
 
-    if (format === "hls" && !v.canPlayType("application/vnd.apple.mpegurl")) {
+    if (format === "hls") {
       import("hls.js").then(({ default: HlsLib }) => {
         if (cancelled) return;
         if (!HlsLib.isSupported()) {
-          setError("Este aparelho não suporta este formato de vídeo.");
+          // Sem MSE (ex.: iPhone): usa o HLS nativo do aparelho, se existir.
+          if (v.canPlayType("application/vnd.apple.mpegurl")) v.src = src;
+          else setError("Este aparelho não suporta este formato de vídeo.");
           return;
         }
         const instance = new HlsLib({ startPosition: startAt > 5 ? startAt : -1, capLevelToPlayerSize: true });
         hls = instance;
+        hlsRef.current = instance;
         instance.loadSource(src);
         instance.attachMedia(v);
+        instance.on(HlsLib.Events.MANIFEST_PARSED, () => {
+          const seen = new Set<string>();
+          const list: Opt[] = [];
+          instance.levels.forEach((l, i) => {
+            const label = l.height ? `${l.height}p` : `${Math.round(l.bitrate / 1000)} kbps`;
+            if (!seen.has(label)) {
+              seen.add(label);
+              list.push({ index: i, label });
+            }
+          });
+          setLevels(list.sort((a, b) => parseInt(b.label) - parseInt(a.label)));
+        });
+        const refreshSubs = () => {
+          setSubs(instance.subtitleTracks.map((t, i) => ({ index: i, label: t.name || t.lang || `Legenda ${i + 1}` })));
+        };
+        instance.on(HlsLib.Events.SUBTITLE_TRACKS_UPDATED, refreshSubs);
+        instance.on(HlsLib.Events.MANIFEST_LOADED, refreshSubs);
         instance.on(HlsLib.Events.ERROR, (_e, data) => {
           if (!data.fatal) return;
           if (data.type === HlsLib.ErrorTypes.NETWORK_ERROR) instance.startLoad();
@@ -146,10 +178,42 @@ export function Player(props: PlayerProps) {
     return () => {
       cancelled = true;
       hls?.destroy();
+      hlsRef.current = null;
+      setLevels([]);
+      setSubs([]);
       v.removeAttribute("src");
       v.load();
     };
   }, [src, format, startAt]);
+
+  // ---------- modo cinema automático: horizontal + tela inteira ----------
+  useEffect(() => {
+    let alive = true;
+    void enterCinemaMode(containerRef.current).then((r) => {
+      if (alive) setNeedsTap(r === "blocked");
+    });
+    return () => {
+      alive = false;
+      void exitCinemaMode(); // devolve a orientação anterior e as barras do Android
+    };
+  }, []);
+
+  function pickQuality(index: number) {
+    const h = hlsRef.current;
+    if (h) h.currentLevel = index;
+    setLevel(index);
+    setMenu(null);
+  }
+
+  function pickSub(index: number) {
+    const h = hlsRef.current;
+    if (h) {
+      h.subtitleTrack = index;
+      h.subtitleDisplay = index >= 0;
+    }
+    setSub(index);
+    setMenu(null);
+  }
 
   // ---------- controles ----------
   const bump = useCallback(() => {
@@ -187,6 +251,13 @@ export function Player(props: PlayerProps) {
     bump();
   }
 
+  // Navegador: o primeiro toque (em qualquer lugar do player) libera a tela cheia (exigência de segurança do navegador).
+  function firstGesture() {
+    if (gestureTried.current || hasNativeImmersive() || document.fullscreenElement) return;
+    gestureTried.current = true;
+    void enterCinemaMode(containerRef.current).then((r) => setNeedsTap(r === "blocked"));
+  }
+
   function onSurfaceClick(e: React.MouseEvent<HTMLDivElement>) {
     const rect = e.currentTarget.getBoundingClientRect();
     const x = e.clientX - rect.left;
@@ -199,6 +270,10 @@ export function Player(props: PlayerProps) {
       return;
     }
     lastTap.current = { t: now, zone };
+    if (menu) {
+      setMenu(null);
+      return;
+    }
     if (showUI && playingRef.current) setShowUI(false);
     else bump();
   }
@@ -294,6 +369,7 @@ export function Player(props: PlayerProps) {
       ref={containerRef}
       tabIndex={0}
       onKeyDown={onKeyDown}
+      onClickCapture={firstGesture}
       onMouseMove={bump}
       className={cn("relative h-full w-full select-none bg-black outline-none", !ui && "cursor-none")}
     >
@@ -336,7 +412,10 @@ export function Player(props: PlayerProps) {
         }}
         onRateChange={(e) => setRate(e.currentTarget.playbackRate)}
         onEnded={handleEnded}
-        onError={() => setError("Não foi possível carregar o vídeo. Verifique sua conexão.")}
+        onError={() => {
+          setError("Não foi possível carregar o vídeo. Verifique sua conexão.");
+          window.dispatchEvent(new Event("cinebox:network-problem"));
+        }}
         className="h-full w-full object-contain"
       />
 
@@ -467,6 +546,22 @@ export function Player(props: PlayerProps) {
           >
             {muted || volume === 0 ? <VolumeX size={20} /> : <Volume2 size={20} />}
           </button>
+          <input
+            type="range"
+            min={0}
+            max={1}
+            step={0.05}
+            value={muted ? 0 : volume}
+            onChange={(e) => {
+              const v = videoRef.current;
+              if (!v) return;
+              v.volume = Number(e.target.value);
+              v.muted = Number(e.target.value) === 0;
+              bump();
+            }}
+            aria-label="Volume"
+            className="hidden h-1.5 w-20 cursor-pointer appearance-none rounded-full bg-white/25 accent-[#e8c266] sm:block"
+          />
           <span className="text-xs tabular-nums text-zinc-300">
             {formatClock(current)} / {formatClock(duration)}
           </span>
@@ -481,34 +576,82 @@ export function Player(props: PlayerProps) {
                 <SkipForward size={20} />
               </Link>
             )}
+            {subs.length > 0 && (
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={() => setMenu((m) => (m === "subs" ? null : "subs"))}
+                  aria-label="Legendas"
+                  aria-expanded={menu === "subs"}
+                  className={cn("grid h-10 w-10 place-items-center rounded-full hover:bg-white/10", sub >= 0 && "text-gold-300")}
+                >
+                  <Captions size={20} />
+                </button>
+                {menu === "subs" && (
+                  <MenuList>
+                    <MenuItem active={sub === -1} onClick={() => pickSub(-1)}>
+                      Desativadas
+                    </MenuItem>
+                    {subs.map((t) => (
+                      <MenuItem key={t.index} active={sub === t.index} onClick={() => pickSub(t.index)}>
+                        {t.label}
+                      </MenuItem>
+                    ))}
+                  </MenuList>
+                )}
+              </div>
+            )}
+            {levels.length > 1 && (
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={() => setMenu((m) => (m === "quality" ? null : "quality"))}
+                  aria-label="Qualidade"
+                  aria-expanded={menu === "quality"}
+                  className="grid h-10 w-10 place-items-center rounded-full hover:bg-white/10"
+                >
+                  <Settings size={20} />
+                </button>
+                {menu === "quality" && (
+                  <MenuList>
+                    <MenuItem active={level === -1} onClick={() => pickQuality(-1)}>
+                      Automática
+                    </MenuItem>
+                    {levels.map((l) => (
+                      <MenuItem key={l.index} active={level === l.index} onClick={() => pickQuality(l.index)}>
+                        {l.label}
+                      </MenuItem>
+                    ))}
+                  </MenuList>
+                )}
+              </div>
+            )}
             <div className="relative">
               <button
                 type="button"
-                onClick={() => setSpeedOpen((o) => !o)}
+                onClick={() => setMenu((m) => (m === "speed" ? null : "speed"))}
                 aria-label="Velocidade"
-                aria-expanded={speedOpen}
+                aria-expanded={menu === "speed"}
                 className="flex h-10 items-center gap-1 rounded-full px-3 text-xs hover:bg-white/10"
               >
                 <Gauge size={18} /> {rate}x
               </button>
-              {speedOpen && (
-                <ul className="absolute bottom-12 right-0 w-24 overflow-hidden rounded-xl border border-white/10 bg-ink-800/95 py-1 backdrop-blur">
-                  {SPEEDS.map((s) => (
-                    <li key={s}>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const v = videoRef.current;
-                          if (v) v.playbackRate = s;
-                          setSpeedOpen(false);
-                        }}
-                        className={cn("w-full px-3 py-1.5 text-left text-sm hover:bg-white/10", s === rate && "text-gold-300")}
-                      >
-                        {s}x
-                      </button>
-                    </li>
+              {menu === "speed" && (
+                <MenuList>
+                  {SPEEDS.map((sp) => (
+                    <MenuItem
+                      key={sp}
+                      active={sp === rate}
+                      onClick={() => {
+                        const v = videoRef.current;
+                        if (v) v.playbackRate = sp;
+                        setMenu(null);
+                      }}
+                    >
+                      {sp}x
+                    </MenuItem>
                   ))}
-                </ul>
+                </MenuList>
               )}
             </div>
             <button
@@ -522,6 +665,14 @@ export function Player(props: PlayerProps) {
           </div>
         </div>
       </div>
+
+      {needsTap && !fullscreen && (
+        <div className="pointer-events-none absolute inset-x-0 top-16 z-10 flex justify-center">
+          <span className="animate-fade-in rounded-full border border-gold-500/50 bg-black/75 px-4 py-1.5 text-xs text-gold-200">
+            Toque na tela para abrir em tela cheia na horizontal
+          </span>
+        </div>
+      )}
 
       {upNext !== null && nextHref && (
         <div className="absolute inset-0 z-10 grid place-items-center bg-black/70 p-6 text-center">
@@ -547,5 +698,27 @@ export function Player(props: PlayerProps) {
         </div>
       )}
     </div>
+  );
+}
+
+function MenuList({ children }: { children: React.ReactNode }) {
+  return (
+    <ul className="absolute bottom-12 right-0 max-h-56 min-w-28 overflow-y-auto rounded-xl border border-white/10 bg-ink-800/95 py-1 backdrop-blur">
+      {children}
+    </ul>
+  );
+}
+
+function MenuItem({ active, onClick, children }: { active: boolean; onClick: () => void; children: React.ReactNode }) {
+  return (
+    <li>
+      <button
+        type="button"
+        onClick={onClick}
+        className={cn("w-full whitespace-nowrap px-3 py-1.5 text-left text-sm hover:bg-white/10", active && "text-gold-300")}
+      >
+        {children}
+      </button>
+    </li>
   );
 }

@@ -5,6 +5,9 @@ import "./globals.css";
 import { Header } from "@/components/Header";
 import { BottomNav } from "@/components/BottomNav";
 import { Footer } from "@/components/Footer";
+import { ConnectionCheck } from "@/components/ConnectionCheck";
+import { bunnyConfig } from "@/lib/bunny";
+import { supabaseUrl } from "@/lib/env";
 
 const siteUrl =
   process.env.NEXT_PUBLIC_SITE_URL ||
@@ -33,6 +36,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <div className="flex-1 pb-20 md:pb-0">{children}</div>
         <Footer />
         <BottomNav />
+        <ConnectionCheck supabaseOrigin={supabaseUrl()} bunnyHost={bunnyConfig()?.cdnHost ?? null} />
       </body>
     </html>
   );
