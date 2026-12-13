@@ -6,8 +6,12 @@ on:
   workflow_dispatch:
     inputs:
       server_url:
-        description: "Endereço https do site CINEBOX (ex.: https://cinebox.exemplo.com)"
+        description: "Endereço https do site CINEBOX"
         required: true
+        default: "https://cinebox-egne1.vercel.app"
+
+permissions:
+  contents: write
 
 jobs:
   apk:
@@ -35,3 +39,10 @@ jobs:
         with:
           name: cinebox-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
+      - name: Publicar APK em Releases (para baixar direto no celular)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp android/app/build/outputs/apk/debug/app-debug.apk CINEBOX.apk
+          TAG="apk-${{ github.run_number }}"
+          gh release create "$TAG" CINEBOX.apk --title "CINEBOX APK $TAG" --notes "APK de instalação do CINEBOX (assinado com chave de depuração). Apontando para ${{ inputs.server_url }}"
