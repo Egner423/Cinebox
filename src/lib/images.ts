@@ -1,3 +1,4 @@
+import { supabaseUrl } from "@/lib/env";
 import type { TitleRow } from "@/lib/database.types";
 
 type ImageFields = Pick<
@@ -9,7 +10,7 @@ export const POSTERS_BUCKET = "posters";
 export const BANNERS_BUCKET = "banners";
 
 export function storageUrl(bucket: string, path: string) {
-  return `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/${bucket}/${path}`;
+  return `${supabaseUrl()}/storage/v1/object/public/${bucket}/${path}`;
 }
 
 /** Capa vertical: o arquivo enviado pelo admin tem prioridade sobre o TMDB. */
