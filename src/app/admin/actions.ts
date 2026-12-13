@@ -1,0 +1,465 @@
+"use server";
+
+import { revalidatePath, revalidateTag } from "next/cache";
+import { redirect } from "next/navigation";
+import { requireAdmin } from "@/lib/auth";
+import { createServerSupabase } from "@/lib/supabase/server";
+import { slugify } from "@/lib/utils";
+
+/**
+ * Toda ação passa por requireAdmin() e usa a sessão do próprio admin.
+ * Mesmo que alguém chamasse uma ação sem ser admin, a RLS do banco recusaria a gravação.
+ */
+
+export type ActionResult = { ok: true; id?: string; message?: string } | { ok: false; error: string };
+
+const fail = (error: string): ActionResult => ({ ok: false, error });
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function refreshCatalog() {
+  revalidateTag("catalog", "max");
+}
+
+function str(v: FormDataEntryValue | null) {
+  return typeof v === "string" ? v.trim() : "";
+}
+
+function intOrNull(v: unknown) {
+  if (v === "" || v === null || v === undefined) return null;
+  const n = Number(v);
+  return Number.isInteger(n) && n >= 0 ? n : NaN;
+}
+
+function validVideoUrl(url: string) {
+  try {
+    return new URL(url).protocol === "https:";
+  } catch {
+    return false;
+  }
+}
+
+/* ───────────── Títulos ───────────── */
+
+export type TitleInput = {
+  id: string;
+  kind: "movie" | "series";
+  title: string;
+  slug: string;
+  synopsis: string;
+  release_year: string;
+  duration_minutes: string;
+  age_rating: string;
+  tmdb_id: number | null;
+  poster_path: string | null;
+  banner_path: string | null;
+  tmdb_poster_path: string | null;
+  tmdb_backdrop_path: string | null;
+  is_published: boolean;
+  is_featured: boolean;
+  category_ids: string[];
+  video_url: string;
+  video_format: "mp4" | "hls";
+};
+
+export async function saveTitle(input: TitleInput): Promise<ActionResult> {
+  await requireAdmin();
+  const supabase = await createServerSupabase();
+
+  if (!UUID.test(input.id)) return fail("Identificador inválido.");
+  const title = input.title.trim();
+  if (title.length < 1 || title.length > 200) return fail("Informe o título (até 200 caracteres).");
+  const slug = slugify(input.slug || title);
+  if (!slug) return fail("Endereço (slug) inválido.");
+  if (input.kind !== "movie" && input.kind !== "series") return fail("Tipo inválido.");
+  if (input.synopsis.length > 5000) return fail("Sinopse muito longa (máx. 5000 caracteres).");
+
+  const year = intOrNull(input.release_year);
+  const duration = intOrNull(input.duration_minutes);
+  if (Number.isNaN(year) || (year !== null && (year < 1888 || year > 2100))) return fail("Ano inválido.");
+  if (Number.isNaN(duration)) return fail("Duração inválida.");
+
+  const videoUrl = input.video_url.trim();
+  if (videoUrl && !validVideoUrl(videoUrl)) return fail("O link do vídeo precisa começar com https://");
+  if (videoUrl && input.kind === "series") return fail("Em séries, o vídeo é cadastrado em cada episódio.");
+
+  const { data: existing } = await supabase
+    .from("titles")
+    .select("poster_path, banner_path")
+    .eq("id", input.id)
+    .maybeSingle();
+
+  const row = {
+    id: input.id,
+    kind: input.kind,
+    title,
+    slug,
+    synopsis: input.synopsis.trim() || null,
+    release_year: year,
+    duration_minutes: duration,
+    age_rating: input.age_rating.trim() || null,
+    tmdb_id: input.tmdb_id,
+    poster_path: input.poster_path,
+    banner_path: input.banner_path,
+    tmdb_poster_path: input.tmdb_poster_path,
+    tmdb_backdrop_path: input.tmdb_backdrop_path,
+    is_published: input.is_published,
+    is_featured: input.is_featured,
+  };
+
+  const { error } = await supabase.from("titles").upsert(row, { onConflict: "id" });
+  if (error) {
+    if (error.code === "23505") return fail("Já existe um título com esse endereço (slug). Troque o slug.");
+    return fail("Não foi possível salvar o título.");
+  }
+
+  // Categorias: troca o conjunto inteiro.
+  const { error: delCat } = await supabase.from("title_categories").delete().eq("title_id", input.id);
+  if (delCat) return fail("Título salvo, mas falhou ao atualizar as categorias.");
+  if (input.category_ids.length > 0) {
+    const { error: insCat } = await supabase
+      .from("title_categories")
+      .insert(input.category_ids.filter((c) => UUID.test(c)).map((category_id) => ({ title_id: input.id, category_id })));
+    if (insCat) return fail("Título salvo, mas falhou ao atualizar as categorias.");
+  }
+
+  // Vídeo do filme.
+  if (input.kind === "movie") {
+    const { error: delVid } = await supabase.from("video_sources").delete().eq("title_id", input.id);
+    if (delVid) return fail("Título salvo, mas falhou ao atualizar o vídeo.");
+    if (videoUrl) {
+      const { error: insVid } = await supabase
+        .from("video_sources")
+        .insert({ title_id: input.id, url: videoUrl, format: input.video_format });
+      if (insVid) return fail("Título salvo, mas o link do vídeo foi recusado.");
+    }
+  }
+
+  // Apaga do Storage as imagens que foram substituídas ou removidas.
+  if (existing) {
+    if (existing.poster_path && existing.poster_path !== input.poster_path) {
+      await supabase.storage.from("posters").remove([existing.poster_path]);
+    }
+    if (existing.banner_path && existing.banner_path !== input.banner_path) {
+      await supabase.storage.from("banners").remove([existing.banner_path]);
+    }
+  }
+
+  refreshCatalog();
+  revalidatePath("/admin/titulos");
+  return { ok: true, id: input.id, message: "Título salvo." };
+}
+
+export async function deleteTitle(formData: FormData) {
+  await requireAdmin();
+  const id = str(formData.get("id"));
+  if (!UUID.test(id)) return;
+  const supabase = await createServerSupabase();
+  const { data: t } = await supabase.from("titles").select("poster_path, banner_path").eq("id", id).maybeSingle();
+  const { error } = await supabase.from("titles").delete().eq("id", id);
+  if (error) redirect("/admin/titulos?erro=" + encodeURIComponent("Não foi possível excluir o título."));
+  if (t?.poster_path) await supabase.storage.from("posters").remove([t.poster_path]);
+  if (t?.banner_path) await supabase.storage.from("banners").remove([t.banner_path]);
+  refreshCatalog();
+  redirect("/admin/titulos?ok=" + encodeURIComponent("Título excluído."));
+}
+
+export async function setPublished(formData: FormData) {
+  await requireAdmin();
+  const id = str(formData.get("id"));
+  if (!UUID.test(id)) return;
+  const supabase = await createServerSupabase();
+  await supabase.from("titles").update({ is_published: str(formData.get("value")) === "true" }).eq("id", id);
+  refreshCatalog();
+  revalidatePath("/admin/titulos");
+}
+
+/* ───────────── Categorias ───────────── */
+
+export async function saveCategory(formData: FormData) {
+  await requireAdmin();
+  const supabase = await createServerSupabase();
+  const id = str(formData.get("id"));
+  const name = str(formData.get("name"));
+  const order = intOrNull(str(formData.get("sort_order"))) ?? 0;
+  if (!name || name.length > 60 || Number.isNaN(order)) {
+    redirect("/admin/categorias?erro=" + encodeURIComponent("Informe um nome válido (até 60 caracteres)."));
+  }
+  const row = { name, slug: slugify(name), sort_order: order };
+  const { error } = id && UUID.test(id)
+    ? await supabase.from("categories").update(row).eq("id", id)
+    : await supabase.from("categories").insert(row);
+  if (error) {
+    const msg = error.code === "23505" ? "Já existe uma categoria com esse nome." : "Não foi possível salvar a categoria.";
+    redirect("/admin/categorias?erro=" + encodeURIComponent(msg));
+  }
+  refreshCatalog();
+  redirect("/admin/categorias?ok=" + encodeURIComponent("Categoria salva."));
+}
+
+export async function deleteCategory(formData: FormData) {
+  await requireAdmin();
+  const id = str(formData.get("id"));
+  if (!UUID.test(id)) return;
+  const supabase = await createServerSupabase();
+  const { error } = await supabase.from("categories").delete().eq("id", id);
+  if (error) redirect("/admin/categorias?erro=" + encodeURIComponent("Não foi possível excluir."));
+  refreshCatalog();
+  redirect("/admin/categorias?ok=" + encodeURIComponent("Categoria excluída."));
+}
+
+/* ───────────── Temporadas e episódios ───────────── */
+
+export async function saveSeason(formData: FormData) {
+  await requireAdmin();
+  const supabase = await createServerSupabase();
+  const titleId = str(formData.get("title_id"));
+  const back = `/admin/titulos/${titleId}/episodios`;
+  const num = Number(str(formData.get("season_number")));
+  if (!UUID.test(titleId) || !Number.isInteger(num) || num < 1 || num > 99) {
+    redirect(back + "?erro=" + encodeURIComponent("Número da temporada inválido."));
+  }
+  const { error } = await supabase
+    .from("seasons")
+    .insert({ title_id: titleId, season_number: num, name: str(formData.get("name")) || null });
+  if (error) {
+    const msg = error.code === "23505" ? "Essa temporada já existe." : "Não foi possível criar a temporada.";
+    redirect(back + "?erro=" + encodeURIComponent(msg));
+  }
+  refreshCatalog();
+  redirect(back + "?ok=" + encodeURIComponent("Temporada criada."));
+}
+
+export async function deleteSeason(formData: FormData) {
+  await requireAdmin();
+  const supabase = await createServerSupabase();
+  const id = str(formData.get("id"));
+  const titleId = str(formData.get("title_id"));
+  if (!UUID.test(id) || !UUID.test(titleId)) return;
+  const back = `/admin/titulos/${titleId}/episodios`;
+  const { error } = await supabase.from("seasons").delete().eq("id", id);
+  if (error) redirect(back + "?erro=" + encodeURIComponent("Não foi possível excluir a temporada."));
+  refreshCatalog();
+  redirect(back + "?ok=" + encodeURIComponent("Temporada excluída."));
+}
+
+export async function saveEpisode(formData: FormData) {
+  await requireAdmin();
+  const supabase = await createServerSupabase();
+  const titleId = str(formData.get("title_id"));
+  const seasonId = str(formData.get("season_id"));
+  const episodeId = str(formData.get("id"));
+  const back = `/admin/titulos/${titleId}/episodios`;
+  const err = (m: string): never => redirect(back + "?erro=" + encodeURIComponent(m));
+
+  if (!UUID.test(titleId) || !UUID.test(seasonId)) err("Dados inválidos.");
+  const number = Number(str(formData.get("episode_number")));
+  const name = str(formData.get("name"));
+  const duration = intOrNull(str(formData.get("duration_minutes")));
+  const videoUrl = str(formData.get("video_url"));
+  const format = str(formData.get("video_format")) === "hls" ? "hls" : "mp4";
+  if (!Number.isInteger(number) || number < 1 || number > 9999) err("Número do episódio inválido.");
+  if (!name || name.length > 200) err("Informe o nome do episódio.");
+  if (Number.isNaN(duration)) err("Duração inválida.");
+  if (videoUrl && !validVideoUrl(videoUrl)) err("O link do vídeo precisa começar com https://");
+
+  const row = {
+    season_id: seasonId,
+    episode_number: number,
+    name,
+    synopsis: str(formData.get("synopsis")) || null,
+    duration_minutes: duration,
+  };
+
+  let epId = episodeId;
+  if (UUID.test(episodeId)) {
+    const { error } = await supabase.from("episodes").update(row).eq("id", episodeId);
+    if (error) err("Não foi possível salvar o episódio.");
+  } else {
+    const { data, error } = await supabase.from("episodes").insert(row).select("id").single();
+    if (error || !data) {
+      err(error?.code === "23505" ? "Esse número de episódio já existe na temporada." : "Não foi possível criar o episódio.");
+      return;
+    }
+    epId = data.id;
+  }
+
+  await supabase.from("video_sources").delete().eq("episode_id", epId);
+  if (videoUrl) {
+    const { error } = await supabase.from("video_sources").insert({ episode_id: epId, url: videoUrl, format });
+    if (error) err("Episódio salvo, mas o link do vídeo foi recusado.");
+  }
+  refreshCatalog();
+  redirect(back + "?ok=" + encodeURIComponent("Episódio salvo."));
+}
+
+export async function deleteEpisode(formData: FormData) {
+  await requireAdmin();
+  const supabase = await createServerSupabase();
+  const id = str(formData.get("id"));
+  const titleId = str(formData.get("title_id"));
+  if (!UUID.test(id) || !UUID.test(titleId)) return;
+  const back = `/admin/titulos/${titleId}/episodios`;
+  const { error } = await supabase.from("episodes").delete().eq("id", id);
+  if (error) redirect(back + "?erro=" + encodeURIComponent("Não foi possível excluir o episódio."));
+  refreshCatalog();
+  redirect(back + "?ok=" + encodeURIComponent("Episódio excluído."));
+}
+
+/* ───────────── Usuários e Premium ───────────── */
+
+export async function setBlocked(formData: FormData) {
+  await requireAdmin();
+  const id = str(formData.get("id"));
+  if (!UUID.test(id)) return;
+  const supabase = await createServerSupabase();
+  const { error } = await supabase.rpc("admin_set_blocked", {
+    p_user_id: id,
+    p_blocked: str(formData.get("blocked")) === "true",
+  });
+  const q = str(formData.get("q"));
+  const base = "/admin/usuarios" + (q ? `?q=${encodeURIComponent(q)}&` : "?");
+  redirect(base + (error ? "erro=" + encodeURIComponent(error.message) : "ok=" + encodeURIComponent("Usuário atualizado.")));
+}
+
+export async function adjustPremium(formData: FormData) {
+  await requireAdmin();
+  const id = str(formData.get("id"));
+  const days = Number(str(formData.get("days")));
+  if (!UUID.test(id) || !Number.isInteger(days) || days === 0 || Math.abs(days) > 3650) {
+    redirect("/admin/usuarios?erro=" + encodeURIComponent("Informe uma quantidade de dias válida (ex.: 30 ou -7)."));
+  }
+  const supabase = await createServerSupabase();
+  const { error } = await supabase.rpc("admin_adjust_premium", { p_user_id: id, p_days: days });
+  const q = str(formData.get("q"));
+  const base = "/admin/usuarios" + (q ? `?q=${encodeURIComponent(q)}&` : "?");
+  redirect(base + (error ? "erro=" + encodeURIComponent(error.message) : "ok=" + encodeURIComponent("Premium ajustado.")));
+}
+
+/* ───────────── Pagamentos ───────────── */
+
+export async function reviewPayment(formData: FormData) {
+  await requireAdmin();
+  const id = str(formData.get("id"));
+  if (!UUID.test(id)) return;
+  const approve = str(formData.get("decision")) === "approve";
+  const reason = str(formData.get("reason")) || null;
+  const supabase = await createServerSupabase();
+  const { error } = await supabase.rpc("review_payment", { p_payment_id: id, p_approve: approve, p_reason: reason });
+  redirect(
+    "/admin/pagamentos?" +
+      (error
+        ? "erro=" + encodeURIComponent(error.message)
+        : "ok=" + encodeURIComponent(approve ? "Pagamento aprovado. Premium ativado." : "Pagamento recusado.")),
+  );
+}
+
+/* ───────────── Anúncios ───────────── */
+
+export type AdInput = {
+  id: string;
+  title: string;
+  description: string;
+  media_type: "image" | "video";
+  media_path: string;
+  duration_seconds: number;
+  link_url: string;
+  is_active: boolean;
+  sort_order: number;
+};
+
+export async function saveAd(input: AdInput): Promise<ActionResult> {
+  await requireAdmin();
+  const supabase = await createServerSupabase();
+  if (!UUID.test(input.id)) return fail("Identificador inválido.");
+  const title = input.title.trim();
+  if (!title || title.length > 120) return fail("Informe o título do anúncio (até 120 caracteres).");
+  if (!input.media_path) return fail("Envie a imagem ou o vídeo do anúncio.");
+  if (input.media_type !== "image" && input.media_type !== "video") return fail("Tipo de mídia inválido.");
+  const duration = Math.round(Number(input.duration_seconds));
+  if (!Number.isFinite(duration) || duration < 3 || duration > 120) return fail("A duração deve ficar entre 3 e 120 segundos.");
+  const link = input.link_url.trim();
+  if (link && !validVideoUrl(link)) return fail("O link de destino precisa começar com https://");
+  const order = Math.round(Number(input.sort_order));
+  if (!Number.isFinite(order)) return fail("Ordem inválida.");
+
+  const { data: existing } = await supabase.from("ads").select("media_path").eq("id", input.id).maybeSingle();
+
+  const { error } = await supabase.from("ads").upsert(
+    {
+      id: input.id,
+      title,
+      description: input.description.trim() || null,
+      media_type: input.media_type,
+      media_path: input.media_path,
+      duration_seconds: duration,
+      link_url: link || null,
+      is_active: input.is_active,
+      sort_order: order,
+    },
+    { onConflict: "id" },
+  );
+  if (error) return fail("Não foi possível salvar o anúncio.");
+
+  if (existing && existing.media_path !== input.media_path) {
+    await supabase.storage.from("ads").remove([existing.media_path]);
+  }
+  revalidatePath("/admin/anuncios");
+  return { ok: true, id: input.id, message: "Anúncio salvo." };
+}
+
+export async function toggleAd(formData: FormData) {
+  await requireAdmin();
+  const id = str(formData.get("id"));
+  if (!UUID.test(id)) return;
+  const supabase = await createServerSupabase();
+  await supabase.from("ads").update({ is_active: str(formData.get("value")) === "true" }).eq("id", id);
+  revalidatePath("/admin/anuncios");
+}
+
+export async function deleteAd(formData: FormData) {
+  await requireAdmin();
+  const id = str(formData.get("id"));
+  if (!UUID.test(id)) return;
+  const supabase = await createServerSupabase();
+  const { data: ad } = await supabase.from("ads").select("media_path").eq("id", id).maybeSingle();
+  const { error } = await supabase.from("ads").delete().eq("id", id);
+  if (error) redirect("/admin/anuncios?erro=" + encodeURIComponent("Não foi possível excluir o anúncio."));
+  if (ad?.media_path) await supabase.storage.from("ads").remove([ad.media_path]);
+  redirect("/admin/anuncios?ok=" + encodeURIComponent("Anúncio excluído."));
+}
+
+/* ───────────── Configurações e segurança ───────────── */
+
+export async function saveSettings(formData: FormData) {
+  await requireAdmin();
+  const supabase = await createServerSupabase();
+  const entries: Array<{ key: string; value: string; is_public: boolean }> = [
+    { key: "app_name", value: str(formData.get("app_name")).slice(0, 60) || "CINEBOX", is_public: true },
+    { key: "support_contact", value: str(formData.get("support_contact")).slice(0, 200), is_public: true },
+    { key: "payment_instructions", value: str(formData.get("payment_instructions")).slice(0, 3000), is_public: false },
+  ];
+  const { error } = await supabase.from("app_settings").upsert(entries, { onConflict: "key" });
+  if (error) redirect("/admin/configuracoes?erro=" + encodeURIComponent("Não foi possível salvar."));
+  revalidatePath("/", "layout");
+  redirect("/admin/configuracoes?ok=" + encodeURIComponent("Configurações salvas."));
+}
+
+export async function changePassword(formData: FormData) {
+  const { user } = await requireAdmin();
+  const current = String(formData.get("current") ?? "");
+  const next = String(formData.get("next") ?? "");
+  const confirm = String(formData.get("confirm") ?? "");
+  const back = (k: "ok" | "erro", m: string): never => redirect(`/admin/seguranca?${k}=${encodeURIComponent(m)}`);
+
+  if (next.length < 10) back("erro", "A nova senha precisa ter pelo menos 10 caracteres.");
+  if (next !== confirm) back("erro", "A confirmação não confere com a nova senha.");
+  if (next === current) back("erro", "A nova senha precisa ser diferente da atual.");
+
+  const supabase = await createServerSupabase();
+  // Confirma a senha atual antes de trocar.
+  const { error: authError } = await supabase.auth.signInWithPassword({ email: user.email ?? "", password: current });
+  if (authError) back("erro", "A senha atual está incorreta.");
+  const { error } = await supabase.auth.updateUser({ password: next });
+  if (error) back("erro", "Não foi possível trocar a senha. Tente uma senha mais forte.");
+  back("ok", "Senha alterada com sucesso.");
+}

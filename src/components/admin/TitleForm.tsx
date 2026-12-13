@@ -1,0 +1,272 @@
+"use client";
+
+import { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { Loader2, Search } from "lucide-react";
+import { ImageUploader } from "@/components/admin/ImageUploader";
+import { Card, Field, btnGhost, btnGold, inputCls } from "@/components/admin/ui";
+import { saveTitle, type TitleInput } from "@/app/admin/actions";
+import { slugify } from "@/lib/utils";
+
+type Cat = { id: string; name: string };
+type Hit = { id: number; title: string; year: string | null; poster: string | null };
+
+export type TitleFormInitial = Omit<TitleInput, "release_year" | "duration_minutes"> & {
+  release_year: number | null;
+  duration_minutes: number | null;
+};
+
+export function TitleForm({
+  initial,
+  categories,
+  isNew,
+  tmdbEnabled,
+}: {
+  initial: TitleFormInitial;
+  categories: Cat[];
+  isNew: boolean;
+  tmdbEnabled: boolean;
+}) {
+  const router = useRouter();
+  const [pending, start] = useTransition();
+  const [f, setF] = useState({
+    ...initial,
+    release_year: initial.release_year?.toString() ?? "",
+    duration_minutes: initial.duration_minutes?.toString() ?? "",
+  });
+  const [slugTouched, setSlugTouched] = useState(!isNew);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [q, setQ] = useState("");
+  const [hits, setHits] = useState<Hit[]>([]);
+  const [searching, setSearching] = useState(false);
+  const [tmdbMsg, setTmdbMsg] = useState<string | null>(null);
+
+  const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF((s) => ({ ...s, [k]: v }));
+
+  async function searchTmdb() {
+    setTmdbMsg(null);
+    setSearching(true);
+    try {
+      const res = await fetch(`/api/admin/tmdb?kind=${f.kind}&q=${encodeURIComponent(q)}`);
+      const j = await res.json();
+      if (!res.ok) throw new Error(j.error ?? "Falha na busca.");
+      setHits(j.results);
+      if (j.results.length === 0) setTmdbMsg("Nada encontrado.");
+    } catch (e) {
+      setTmdbMsg(e instanceof Error ? e.message : "Falha na busca.");
+    } finally {
+      setSearching(false);
+    }
+  }
+
+  async function importTmdb(id: number) {
+    setTmdbMsg(null);
+    try {
+      const res = await fetch(`/api/admin/tmdb?kind=${f.kind}&id=${id}`);
+      const j = await res.json();
+      if (!res.ok) throw new Error(j.error ?? "Falha ao importar.");
+      const genreIds = categories
+        .filter((c) => (j.genres as string[]).some((g) => g.toLowerCase() === c.name.toLowerCase()))
+        .map((c) => c.id);
+      setF((s) => ({
+        ...s,
+        title: j.title || s.title,
+        slug: slugTouched ? s.slug : slugify(j.title || s.title),
+        synopsis: j.synopsis || s.synopsis,
+        release_year: j.release_year?.toString() ?? s.release_year,
+        duration_minutes: j.duration_minutes?.toString() ?? s.duration_minutes,
+        tmdb_id: j.tmdb_id,
+        tmdb_poster_path: j.poster,
+        tmdb_backdrop_path: j.backdrop,
+        category_ids: Array.from(new Set([...s.category_ids, ...genreIds])),
+      }));
+      setHits([]);
+      setTmdbMsg("Dados importados. Revise e salve. (Gêneros só entram se já existir categoria com o mesmo nome.)");
+    } catch (e) {
+      setTmdbMsg(e instanceof Error ? e.message : "Falha ao importar.");
+    }
+  }
+
+  function submit(e: React.FormEvent) {
+    e.preventDefault();
+    setMsg(null);
+    start(async () => {
+      const res = await saveTitle(f);
+      if (res.ok) {
+        setMsg({ ok: true, text: res.message ?? "Salvo." });
+        if (isNew) router.replace(`/admin/titulos/${f.id}`);
+        else router.refresh();
+      } else setMsg({ ok: false, text: res.error });
+    });
+  }
+
+  return (
+    <form onSubmit={submit} className="space-y-5">
+      {tmdbEnabled && (
+        <Card>
+          <p className="mb-2 text-sm font-semibold text-gold-300">Buscar no TMDB (opcional)</p>
+          <div className="flex gap-2">
+            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Nome do filme ou série" className={inputCls} />
+            <button type="button" onClick={searchTmdb} disabled={searching || q.trim().length < 2} className={btnGhost}>
+              {searching ? <Loader2 size={16} className="animate-spin" /> : <Search size={16} />} Buscar
+            </button>
+          </div>
+          {hits.length > 0 && (
+            <ul className="mt-3 divide-y divide-white/5 rounded-xl border border-white/10">
+              {hits.map((h) => (
+                <li key={h.id}>
+                  <button type="button" onClick={() => importTmdb(h.id)} className="flex w-full justify-between px-3 py-2 text-left text-sm hover:bg-white/5">
+                    <span>{h.title}</span>
+                    <span className="text-zinc-500">{h.year ?? "—"}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          {tmdbMsg && <p className="mt-2 text-xs text-zinc-400">{tmdbMsg}</p>}
+          <p className="mt-2 text-xs text-zinc-600">Dados e imagens vêm do TMDB. Vídeos nunca vêm de lá.</p>
+        </Card>
+      )}
+
+      <Card className="space-y-4">
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="Tipo">
+            <select value={f.kind} onChange={(e) => set("kind", e.target.value as "movie" | "series")} disabled={!isNew} className={inputCls}>
+              <option value="movie">Filme</option>
+              <option value="series">Série</option>
+            </select>
+          </Field>
+          <Field label="Ano">
+            <input inputMode="numeric" value={f.release_year} onChange={(e) => set("release_year", e.target.value)} className={inputCls} placeholder="2024" />
+          </Field>
+        </div>
+        <Field label="Título *">
+          <input
+            required
+            maxLength={200}
+            value={f.title}
+            onChange={(e) => {
+              set("title", e.target.value);
+              if (!slugTouched) set("slug", slugify(e.target.value));
+            }}
+            className={inputCls}
+          />
+        </Field>
+        <Field label="Endereço (slug)" hint="Usado no link: /titulo/seu-slug">
+          <input
+            value={f.slug}
+            onChange={(e) => {
+              setSlugTouched(true);
+              set("slug", slugify(e.target.value));
+            }}
+            className={inputCls}
+          />
+        </Field>
+        <Field label="Sinopse">
+          <textarea rows={5} maxLength={5000} value={f.synopsis} onChange={(e) => set("synopsis", e.target.value)} className={inputCls} />
+        </Field>
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="Duração (minutos)">
+            <input inputMode="numeric" value={f.duration_minutes} onChange={(e) => set("duration_minutes", e.target.value)} className={inputCls} />
+          </Field>
+          <Field label="Classificação">
+            <input value={f.age_rating} onChange={(e) => set("age_rating", e.target.value)} placeholder="14" maxLength={10} className={inputCls} />
+          </Field>
+        </div>
+      </Card>
+
+      <Card>
+        <p className="mb-2 text-sm text-zinc-400">Categorias</p>
+        {categories.length === 0 ? (
+          <p className="text-sm text-zinc-500">Ainda não há categorias. Crie em “Categorias”.</p>
+        ) : (
+          <div className="flex flex-wrap gap-2">
+            {categories.map((c) => {
+              const on = f.category_ids.includes(c.id);
+              return (
+                <button
+                  key={c.id}
+                  type="button"
+                  aria-pressed={on}
+                  onClick={() => set("category_ids", on ? f.category_ids.filter((x) => x !== c.id) : [...f.category_ids, c.id])}
+                  className={`rounded-full border px-3.5 py-1.5 text-sm transition active:scale-95 ${on ? "border-gold-500 bg-gold-500/15 text-gold-300" : "border-white/10 bg-white/5 text-zinc-300"}`}
+                >
+                  {c.name}
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </Card>
+
+      <Card className="grid gap-5 sm:grid-cols-2">
+        <ImageUploader
+          label="Capa (vertical)"
+          bucket="posters"
+          objectId={f.id}
+          value={f.poster_path}
+          fallbackUrl={f.tmdb_poster_path ? `https://image.tmdb.org/t/p/w500${f.tmdb_poster_path}` : null}
+          onChange={(p) => set("poster_path", p)}
+          maxW={800}
+          maxH={1200}
+          aspectClass="aspect-[2/3] max-w-[220px]"
+          hint="Proporção 2:3. A imagem é reduzida e guardada na nuvem."
+        />
+        <ImageUploader
+          label="Banner (horizontal)"
+          bucket="banners"
+          objectId={f.id}
+          value={f.banner_path}
+          fallbackUrl={f.tmdb_backdrop_path ? `https://image.tmdb.org/t/p/w780${f.tmdb_backdrop_path}` : null}
+          onChange={(p) => set("banner_path", p)}
+          maxW={1920}
+          maxH={1080}
+          aspectClass="aspect-video"
+          hint="Proporção 16:9, usado no destaque da página inicial."
+        />
+      </Card>
+
+      {f.kind === "movie" ? (
+        <Card className="space-y-3">
+          <p className="text-sm font-semibold text-gold-300">Vídeo do filme</p>
+          <p className="text-xs text-zinc-500">
+            Use apenas vídeos que você tem autorização para distribuir. Cole o link direto (https) de um arquivo MP4 ou de uma lista HLS (.m3u8) hospedada no seu serviço de vídeo.
+          </p>
+          <Field label="Link do vídeo (https)">
+            <input type="url" value={f.video_url} onChange={(e) => set("video_url", e.target.value)} placeholder="https://…" className={inputCls} />
+          </Field>
+          <Field label="Formato">
+            <select value={f.video_format} onChange={(e) => set("video_format", e.target.value as "mp4" | "hls")} className={inputCls}>
+              <option value="mp4">MP4</option>
+              <option value="hls">HLS (.m3u8)</option>
+            </select>
+          </Field>
+        </Card>
+      ) : (
+        !isNew && <p className="text-sm text-zinc-500">Os vídeos das séries são cadastrados por episódio, na tela “Episódios”.</p>
+      )}
+
+      <Card className="space-y-3">
+        <label className="flex items-center gap-3 text-sm">
+          <input type="checkbox" checked={f.is_published} onChange={(e) => set("is_published", e.target.checked)} className="size-5 accent-[#d4af37]" />
+          Publicado (visível para os usuários)
+        </label>
+        <label className="flex items-center gap-3 text-sm">
+          <input type="checkbox" checked={f.is_featured} onChange={(e) => set("is_featured", e.target.checked)} className="size-5 accent-[#d4af37]" />
+          Destaque na página inicial
+        </label>
+      </Card>
+
+      {msg && (
+        <p role={msg.ok ? "status" : "alert"} className={`rounded-lg border px-3 py-2 text-sm ${msg.ok ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-300" : "border-red-500/30 bg-red-500/10 text-red-300"}`}>
+          {msg.text}
+        </p>
+      )}
+      <div className="sticky bottom-16 z-10 flex gap-2 sm:static">
+        <button disabled={pending} className={btnGold + " flex-1 sm:flex-none"}>
+          {pending && <Loader2 size={16} className="animate-spin" />} Salvar
+        </button>
+      </div>
+    </form>
+  );
+}

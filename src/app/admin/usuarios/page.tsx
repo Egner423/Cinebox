@@ -1,0 +1,90 @@
+import type { Metadata } from "next";
+import { createServerSupabase } from "@/lib/supabase/server";
+import { first, parsePage } from "@/components/CatalogView";
+import { Pager } from "@/components/Pager";
+import { daysLeft, formatDate, isPremiumActive } from "@/lib/premium";
+import { Badge, Card, Flash, PageHeader, btnDanger, btnGhost, inputCls } from "@/components/admin/ui";
+import { adjustPremium, setBlocked } from "@/app/admin/actions";
+import { ConfirmButton } from "@/components/admin/ConfirmButton";
+
+export const metadata: Metadata = { title: "Usuários" };
+const PAGE_SIZE = 20;
+
+export default async function UsersPage({ searchParams }: PageProps<"/admin/usuarios">) {
+  const sp = await searchParams;
+  const page = parsePage(sp.pagina);
+  const q = (first(sp.q) ?? "").trim().slice(0, 80);
+  const sb = await createServerSupabase();
+  const { data, error } = await sb.rpc("admin_list_users", {
+    p_search: q || null,
+    p_limit: PAGE_SIZE + 1,
+    p_offset: (page - 1) * PAGE_SIZE,
+  });
+  const rows = (data ?? []).slice(0, PAGE_SIZE);
+  const hasMore = (data?.length ?? 0) > PAGE_SIZE;
+
+  return (
+    <>
+      <PageHeader title="Usuários" description="Contas, plano e validade do Premium." />
+      <Flash ok={first(sp.ok)} error={first(sp.erro) ?? (error ? "Não foi possível carregar os usuários." : null)} />
+      <form className="mb-4 flex gap-2">
+        <input name="q" defaultValue={q} placeholder="Buscar por e-mail, usuário ou nome…" className={inputCls} aria-label="Buscar" />
+        <button className={btnGhost}>Buscar</button>
+      </form>
+      <ul className="space-y-3">
+        {rows.map((u) => {
+          const premium = isPremiumActive(u.premium_until);
+          const isAdmin = u.role === "admin";
+          return (
+            <li key={u.id}>
+              <Card>
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="truncate font-semibold">{u.display_name || u.username || u.email}</p>
+                    <p className="truncate text-xs text-zinc-500">
+                      {isAdmin ? `Usuário: ${u.username}` : u.email} · desde {formatDate(u.created_at)}
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {isAdmin && <Badge tone="gold">Administrador</Badge>}
+                    <Badge tone={premium ? "gold" : "gray"}>{premium ? "Premium" : "Free"}</Badge>
+                    {u.is_blocked && <Badge tone="red">Bloqueado</Badge>}
+                  </div>
+                </div>
+                <p className="mt-2 text-sm text-zinc-400">
+                  {premium
+                    ? `Premium até ${formatDate(u.premium_until)} (${daysLeft(u.premium_until)} dia(s) restantes)`
+                    : u.premium_until
+                      ? `Premium expirou em ${formatDate(u.premium_until)}`
+                      : "Nunca foi Premium"}
+                </p>
+                {!isAdmin && (
+                  <div className="mt-3 flex flex-wrap items-center gap-2">
+                    <form action={adjustPremium} className="flex items-center gap-2">
+                      <input type="hidden" name="id" value={u.id} />
+                      <input type="hidden" name="q" value={q} />
+                      <input name="days" type="number" required placeholder="dias (ex.: 30 ou -7)" aria-label="Dias de Premium" className={inputCls + " !w-44"} />
+                      <ConfirmButton message="Ajustar o Premium deste usuário?" className={btnGhost}>
+                        Ajustar Premium
+                      </ConfirmButton>
+                    </form>
+                    <form action={setBlocked}>
+                      <input type="hidden" name="id" value={u.id} />
+                      <input type="hidden" name="q" value={q} />
+                      <input type="hidden" name="blocked" value={String(!u.is_blocked)} />
+                      <ConfirmButton message={u.is_blocked ? "Desbloquear este usuário?" : "Bloquear este usuário? Ele não conseguirá assistir."} className={u.is_blocked ? btnGhost : btnDanger}>
+                        {u.is_blocked ? "Desbloquear" : "Bloquear"}
+                      </ConfirmButton>
+                    </form>
+                  </div>
+                )}
+              </Card>
+            </li>
+          );
+        })}
+        {rows.length === 0 && !error && <p className="text-sm text-zinc-500">Nenhum usuário encontrado.</p>}
+      </ul>
+      <Pager basePath="/admin/usuarios" params={{ q: q || undefined }} page={page} hasMore={hasMore} pageSize={PAGE_SIZE} />
+    </>
+  );
+}
