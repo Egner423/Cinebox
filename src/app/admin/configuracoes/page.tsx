@@ -25,10 +25,16 @@ export default async function SettingsPage({ searchParams }: PageProps<"/admin/c
             <input name="support_contact" defaultValue={v("support_contact")} maxLength={200} className={inputCls} />
           </Field>
         </Card>
-        <Card>
+        <Card className="space-y-4">
           <Field
-            label="Instruções de pagamento"
-            hint="Aparecem para o usuário depois que ele escolhe um plano (ex.: chave Pix, nome do recebedor, como enviar o comprovante). Só usuários logados veem."
+            label="Chave Pix"
+            hint="Cadastre somente uma chave da qual você é o titular. É esta chave que o botão “Copiar chave Pix” copia. Só usuários logados a veem e só você pode alterá-la."
+          >
+            <input name="pix_key" defaultValue={v("pix_key")} maxLength={140} autoComplete="off" spellCheck={false} className={inputCls} placeholder="CPF, CNPJ, e-mail, telefone ou chave aleatória" />
+          </Field>
+          <Field
+            label="Instruções adicionais de pagamento (opcional)"
+            hint="Aparecem abaixo dos 5 passos padrão (ex.: nome do recebedor, banco, prazo de análise). Só usuários logados veem."
           >
             <textarea name="payment_instructions" rows={8} defaultValue={v("payment_instructions")} maxLength={3000} className={inputCls} />
           </Field>

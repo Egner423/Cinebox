@@ -436,6 +436,7 @@ export async function saveSettings(formData: FormData) {
   const entries: Array<{ key: string; value: string; is_public: boolean }> = [
     { key: "app_name", value: str(formData.get("app_name")).slice(0, 60) || "CINEBOX", is_public: true },
     { key: "support_contact", value: str(formData.get("support_contact")).slice(0, 200), is_public: true },
+    { key: "pix_key", value: str(formData.get("pix_key")).slice(0, 140), is_public: false },
     { key: "payment_instructions", value: str(formData.get("payment_instructions")).slice(0, 3000), is_public: false },
   ];
   const { error } = await supabase.from("app_settings").upsert(entries, { onConflict: "key" });

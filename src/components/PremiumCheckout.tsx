@@ -6,6 +6,7 @@ import { CheckCircle2, Crown, FileUp, Loader2 } from "lucide-react";
 import { getBrowserClient } from "@/lib/supabase/browser";
 import { formatBRL } from "@/lib/premium";
 import { cn } from "@/lib/utils";
+import { CopyPixButton } from "@/components/CopyPixButton";
 
 export type PlanOption = { id: string; name: string; days: number; price_cents: number };
 
@@ -28,11 +29,13 @@ export function PremiumCheckout({
   userId,
   plans,
   instructions,
+  pixKey,
   isPremium,
 }: {
   userId: string;
   plans: PlanOption[];
   instructions: string;
+  pixKey: string;
   isPremium: boolean;
 }) {
   const router = useRouter();
@@ -145,10 +148,29 @@ export function PremiumCheckout({
               Valor: <strong className="text-gold-300">{formatBRL(plan.price_cents)}</strong>
               {isPremium && " (o período será somado ao tempo que você ainda tem)"}
             </p>
-            <div className="mt-3 whitespace-pre-wrap rounded-xl border border-white/10 bg-black/40 p-4 text-sm leading-relaxed text-zinc-200">
-              {instructions.trim() ||
-                "As instruções de pagamento ainda não foram cadastradas. Volte em breve ou fale com o suporte."}
-            </div>
+          </div>
+
+          <div className="rounded-xl border border-white/10 bg-black/40 p-4">
+            <p className="mb-3 text-sm text-zinc-400">
+              Pague <strong className="text-gold-300">{formatBRL(plan.price_cents)}</strong> via Pix para a chave abaixo:
+            </p>
+            <CopyPixButton pixKey={pixKey} />
+          </div>
+
+          <div>
+            <p className="mb-2 text-sm font-medium text-white">Como pagar</p>
+            <ol className="list-decimal space-y-1 pl-5 text-sm leading-relaxed text-zinc-300">
+              <li>Copie a chave Pix.</li>
+              <li>Faça o pagamento pelo aplicativo do seu banco.</li>
+              <li>Salve o comprovante.</li>
+              <li>Envie o comprovante pelo CINEBOX.</li>
+              <li>Aguarde a análise do administrador.</li>
+            </ol>
+            {instructions.trim() && (
+              <div className="mt-3 whitespace-pre-wrap rounded-xl border border-white/10 bg-black/40 p-4 text-sm leading-relaxed text-zinc-200">
+                {instructions.trim()}
+              </div>
+            )}
           </div>
 
           <div>

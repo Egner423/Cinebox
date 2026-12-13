@@ -21,7 +21,7 @@ export default async function PremiumPage() {
 
   const [{ data: plans }, { data: setting }, { data: payments }] = await Promise.all([
     sb.from("plans").select("id, name, days, price_cents").eq("is_active", true).order("sort_order"),
-    sb.from("app_settings").select("value").eq("key", "payment_instructions").maybeSingle(),
+    sb.from("app_settings").select("key, value").in("key", ["payment_instructions", "pix_key"]),
     sb
       .from("payments")
       .select("id, plan_id, amount_cents, status, created_at, reviewed_at, reject_reason, plan_days")
@@ -69,7 +69,8 @@ export default async function PremiumPage() {
             <PremiumCheckout
               userId={user.id}
               plans={plans ?? []}
-              instructions={setting?.value ?? ""}
+              instructions={setting?.find((r) => r.key === "payment_instructions")?.value ?? ""}
+              pixKey={setting?.find((r) => r.key === "pix_key")?.value ?? ""}
               isPremium={premium}
             />
           </div>
