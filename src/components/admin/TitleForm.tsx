@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2, Search } from "lucide-react";
+import { VideoUploader } from "@/components/admin/VideoUploader";
 import { ImageUploader } from "@/components/admin/ImageUploader";
 import { Card, Field, btnGhost, btnGold, inputCls } from "@/components/admin/ui";
 import { saveTitle, type TitleInput } from "@/app/admin/actions";
@@ -21,11 +22,13 @@ export function TitleForm({
   categories,
   isNew,
   tmdbEnabled,
+  bunnyEnabled,
 }: {
   initial: TitleFormInitial;
   categories: Cat[];
   isNew: boolean;
   tmdbEnabled: boolean;
+  bunnyEnabled: boolean;
 }) {
   const router = useRouter();
   const [pending, start] = useTransition();
@@ -232,6 +235,11 @@ export function TitleForm({
           <p className="text-xs text-zinc-500">
             Use apenas vídeos que você tem autorização para distribuir. Cole o link direto (https) de um arquivo MP4 ou de uma lista HLS (.m3u8) hospedada no seu serviço de vídeo.
           </p>
+          <VideoUploader
+            enabled={bunnyEnabled}
+            titleHint={f.title}
+            onUploaded={(url) => setF((s) => ({ ...s, video_url: url, video_format: "hls" }))}
+          />
           <Field label="Link do vídeo (https)">
             <input type="url" value={f.video_url} onChange={(e) => set("video_url", e.target.value)} placeholder="https://…" className={inputCls} />
           </Field>

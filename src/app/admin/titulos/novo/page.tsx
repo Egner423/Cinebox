@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { createServerSupabase } from "@/lib/supabase/server";
+import { bunnyEnabled } from "@/lib/bunny";
 import { TitleForm } from "@/components/admin/TitleForm";
 import { PageHeader } from "@/components/admin/ui";
 
@@ -14,6 +15,7 @@ export default async function NewTitle() {
       <TitleForm
         isNew
         tmdbEnabled={!!process.env.TMDB_ACCESS_TOKEN}
+        bunnyEnabled={bunnyEnabled()}
         categories={categories ?? []}
         initial={{
           id: crypto.randomUUID(),

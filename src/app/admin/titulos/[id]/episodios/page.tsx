@@ -3,6 +3,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { first } from "@/components/CatalogView";
+import { EpisodeVideoFields } from "@/components/admin/EpisodeVideoFields";
+import { bunnyEnabled } from "@/lib/bunny";
 import { ConfirmButton } from "@/components/admin/ConfirmButton";
 import { Card, Field, Flash, PageHeader, btnDanger, btnGhost, btnGold, inputCls } from "@/components/admin/ui";
 import { deleteEpisode, deleteSeason, saveEpisode, saveSeason } from "@/app/admin/actions";
@@ -157,15 +159,12 @@ function EpisodeFields({
       <Field label="Sinopse">
         <textarea name="synopsis" rows={3} defaultValue={ep.synopsis ?? ""} maxLength={3000} className={inputCls} />
       </Field>
-      <Field label="Link do vídeo (https)" hint="Somente vídeo que você tem autorização para distribuir.">
-        <input name="video_url" type="url" defaultValue={video?.url ?? ""} placeholder="https://…" className={inputCls} />
-      </Field>
-      <Field label="Formato">
-        <select name="video_format" defaultValue={video?.format ?? "mp4"} className={inputCls}>
-          <option value="mp4">MP4</option>
-          <option value="hls">HLS (.m3u8)</option>
-        </select>
-      </Field>
+      <EpisodeVideoFields
+        enabled={bunnyEnabled()}
+        episodeName={ep.name ?? `Episódio ${ep.episode_number}`}
+        initialUrl={video?.url ?? ""}
+        initialFormat={video?.format ?? "mp4"}
+      />
       <button className={btnGold}>{label}</button>
     </form>
   );

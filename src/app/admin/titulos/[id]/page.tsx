@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { createServerSupabase } from "@/lib/supabase/server";
+import { bunnyEnabled } from "@/lib/bunny";
 import { TitleForm } from "@/components/admin/TitleForm";
 import { PageHeader, btnGhost } from "@/components/admin/ui";
 
@@ -39,6 +40,7 @@ export default async function EditTitle({ params }: PageProps<"/admin/titulos/[i
       <TitleForm
         isNew={false}
         tmdbEnabled={!!process.env.TMDB_ACCESS_TOKEN}
+        bunnyEnabled={bunnyEnabled()}
         categories={categories ?? []}
         initial={{
           id: t.id,
