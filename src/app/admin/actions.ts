@@ -482,3 +482,39 @@ export async function changePassword(formData: FormData) {
   if (error) back("erro", "Não foi possível trocar a senha. Tente uma senha mais forte.");
   back("ok", "Senha alterada com sucesso.");
 }
+
+/* ───────────── Avisos e novidades ───────────── */
+
+export async function saveAnnouncement(formData: FormData) {
+  await requireAdmin();
+  const title = str(formData.get("title"));
+  const body = str(formData.get("body"));
+  if (!title || title.length > 120 || body.length > 2000) {
+    redirect("/admin/avisos?erro=" + encodeURIComponent("Informe um título (até 120 letras) e um texto de até 2000 letras."));
+  }
+  const supabase = await createServerSupabase();
+  const { error } = await supabase.from("announcements").insert({ title, body, is_active: true });
+  if (error) redirect("/admin/avisos?erro=" + encodeURIComponent("Não foi possível publicar o aviso."));
+  revalidatePath("/novidades");
+  redirect("/admin/avisos?ok=" + encodeURIComponent("Aviso publicado. Os usuários já veem o sino com novidade."));
+}
+
+export async function toggleAnnouncement(formData: FormData) {
+  await requireAdmin();
+  const id = str(formData.get("id"));
+  if (!UUID.test(id)) return;
+  const supabase = await createServerSupabase();
+  await supabase.from("announcements").update({ is_active: str(formData.get("active")) === "true" }).eq("id", id);
+  revalidatePath("/novidades");
+  redirect("/admin/avisos?ok=" + encodeURIComponent("Aviso atualizado."));
+}
+
+export async function deleteAnnouncement(formData: FormData) {
+  await requireAdmin();
+  const id = str(formData.get("id"));
+  if (!UUID.test(id)) return;
+  const supabase = await createServerSupabase();
+  await supabase.from("announcements").delete().eq("id", id);
+  revalidatePath("/novidades");
+  redirect("/admin/avisos?ok=" + encodeURIComponent("Aviso excluído."));
+}

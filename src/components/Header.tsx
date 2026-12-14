@@ -6,6 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { Search, X } from "lucide-react";
 import { Logo } from "@/components/Logo";
 import { AuthMenu } from "@/components/AuthMenu";
+import { NewsBell } from "@/components/NewsBell";
 import { cn } from "@/lib/utils";
 
 const LINKS = [
@@ -93,6 +94,7 @@ export function Header() {
           >
             {searchOpen ? <X size={20} /> : <Search size={20} />}
           </button>
+          <NewsBell />
           <AuthMenu />
         </div>
       </div>

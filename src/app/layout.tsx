@@ -6,6 +6,7 @@ import { Header } from "@/components/Header";
 import { BottomNav } from "@/components/BottomNav";
 import { Footer } from "@/components/Footer";
 import { PrivateDnsGate } from "@/components/PrivateDnsGate";
+import { PremiumNotice } from "@/components/PremiumNotice";
 import { ConnectionCheck } from "@/components/ConnectionCheck";
 import { bunnyConfig } from "@/lib/bunny";
 import { supabaseUrl } from "@/lib/env";
@@ -38,6 +39,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <Footer />
         <BottomNav />
           <PrivateDnsGate />
+          <PremiumNotice />
           <ConnectionCheck supabaseOrigin={supabaseUrl()} bunnyHost={bunnyConfig()?.cdnHost ?? null} />
       </body>
     </html>

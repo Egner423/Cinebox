@@ -50,6 +50,7 @@ export type TitleRow = {
   has_video: boolean;
   is_published: boolean;
   is_featured: boolean;
+  published_at: string | null;
   created_by: string | null;
   created_at: string;
   updated_at: string;
@@ -94,6 +95,7 @@ export type ProfileRow = {
   updated_at: string;
 };
 
+export type AnnouncementRow = { id: string; title: string; body: string; is_active: boolean; created_at: string };
 export type MyListRow = { user_id: string; title_id: string; added_at: string };
 
 export type WatchHistoryRow = {
@@ -228,6 +230,7 @@ export type Database = {
           FK<"video_sources_episode_id_fkey", "episode_id", "episodes">,
         ]
       >;
+      announcements: Table<AnnouncementRow, "title">;
       profiles: Table<ProfileRow, "id">;
       plans: Table<PlanRow, "id" | "name" | "days" | "price_cents">;
       app_settings: Table<AppSettingRow, "key">;

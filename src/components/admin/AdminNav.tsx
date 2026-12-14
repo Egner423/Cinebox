@@ -11,6 +11,7 @@ const ITEMS = [
   { href: "/admin/usuarios", label: "Usuários" },
   { href: "/admin/pagamentos", label: "Pagamentos" },
   { href: "/admin/anuncios", label: "Anúncios" },
+  { href: "/admin/avisos", label: "Avisos" },
   { href: "/admin/configuracoes", label: "Configurações" },
   { href: "/admin/seguranca", label: "Segurança" },
 ];

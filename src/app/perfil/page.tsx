@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Crown, History, Shield } from "lucide-react";
 import { SignOutButton } from "@/components/SignOutButton";
+import { NewTitleNotifications } from "@/components/NewTitleNotifications";
 import { clearHistory, updateDisplayName } from "@/app/actions";
 import { first } from "@/components/CatalogView";
 import { getProfile, requireUser } from "@/lib/auth";
@@ -118,6 +119,8 @@ export default async function ProfilePage(props: PageProps<"/perfil">) {
         </form>
         <p className="mt-2 text-xs text-zinc-500">E-mail da conta: {user.email}</p>
       </section>
+
+      <NewTitleNotifications />
 
       <section className="mt-6 flex flex-wrap gap-3">
         <Link

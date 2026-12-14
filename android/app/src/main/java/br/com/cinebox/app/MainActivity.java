@@ -8,6 +8,7 @@ public class MainActivity extends BridgeActivity {
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(ImmersivePlugin.class);
         registerPlugin(NetworkInfoPlugin.class);
+        registerPlugin(NewTitlesPlugin.class);
         super.onCreate(savedInstanceState);
     }
 }
