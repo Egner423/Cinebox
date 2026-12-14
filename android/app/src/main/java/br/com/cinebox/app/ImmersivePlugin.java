@@ -2,6 +2,8 @@ package br.com.cinebox.app;
 
 import android.app.Activity;
 import android.content.pm.ActivityInfo;
+import android.graphics.Color;
+import android.graphics.drawable.Drawable;
 import android.os.Build;
 import android.view.Window;
 import android.view.WindowManager;
@@ -22,6 +24,7 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 public class ImmersivePlugin extends Plugin {
     private int previousOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED;
     private boolean active = false;
+    private Drawable previousBackground = null;
 
     @PluginMethod
     public void enter(final PluginCall call) {
@@ -33,14 +36,21 @@ public class ImmersivePlugin extends Plugin {
         activity.runOnUiThread(() -> {
             if (!active) {
                 previousOrientation = activity.getRequestedOrientation();
+                previousBackground = activity.getWindow().getDecorView().getBackground();
                 active = true;
             }
             activity.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
             Window window = activity.getWindow();
             WindowCompat.setDecorFitsSystemWindows(window, false);
+            // Fundo preto: a faixa do "notch"/borda não pode ficar cinza.
+            window.getDecorView().setBackgroundColor(Color.BLACK);
+            window.setStatusBarColor(Color.BLACK);
+            window.setNavigationBarColor(Color.BLACK);
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
                 WindowManager.LayoutParams lp = window.getAttributes();
-                lp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+                lp.layoutInDisplayCutoutMode = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
+                        ? WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+                        : WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
                 window.setAttributes(lp);
             }
             WindowInsetsControllerCompat controller = WindowCompat.getInsetsController(window, window.getDecorView());
@@ -64,6 +74,7 @@ public class ImmersivePlugin extends Plugin {
             }
             Window window = activity.getWindow();
             WindowCompat.setDecorFitsSystemWindows(window, true);
+            if (previousBackground != null) window.getDecorView().setBackground(previousBackground);
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
                 WindowManager.LayoutParams lp = window.getAttributes();
                 lp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_DEFAULT;
