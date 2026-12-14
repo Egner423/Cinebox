@@ -30,7 +30,7 @@ export function Header() {
   }, []);
 
   // O player ocupa a tela inteira: sem cabeçalho.
-  if (pathname.startsWith("/assistir")) return null;
+  if (pathname.startsWith("/assistir") || pathname.startsWith("/entrar") || pathname.startsWith("/cadastro")) return null;
 
   function submit(e: React.FormEvent) {
     e.preventDefault();

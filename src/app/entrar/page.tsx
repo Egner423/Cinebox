@@ -19,7 +19,7 @@ export default async function LoginPage(props: PageProps<"/entrar">) {
         <div className="mb-6 text-center">
           <Logo className="text-2xl" />
           <h1 className="mt-4 font-display text-xl text-white">Bem-vindo de volta</h1>
-          <p className="mt-1 text-sm text-zinc-500">Entre para ver sua lista e continuar de onde parou.</p>
+          <p className="mt-1 text-sm text-zinc-500">Entre ou crie uma conta gratuita para ver o catálogo.</p>
           {first(sp.erro) === "confirmacao" && (
             <p role="alert" className="mt-4 rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-sm text-red-300">
               O link de confirmação expirou ou já foi usado. Entre com seu e-mail e senha.
