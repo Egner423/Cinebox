@@ -321,6 +321,24 @@ export async function setBlocked(formData: FormData) {
   redirect(base + (error ? "erro=" + encodeURIComponent(error.message) : "ok=" + encodeURIComponent("Usuário atualizado.")));
 }
 
+export async function resetUserPassword(formData: FormData) {
+  await requireAdmin();
+  const id = str(formData.get("id"));
+  const q = str(formData.get("q"));
+  const base = "/admin/usuarios" + (q ? `?q=${encodeURIComponent(q)}&` : "?");
+  if (!UUID.test(id)) return;
+  const pass = String(formData.get("password") ?? "");
+  if (pass.length < 8) redirect(base + "erro=" + encodeURIComponent("A nova senha precisa ter pelo menos 8 caracteres."));
+  const supabase = await createServerSupabase();
+  const { error } = await supabase.rpc("admin_reset_user_password", { p_user_id: id, p_new_password: pass });
+  redirect(
+    base +
+      (error
+        ? "erro=" + encodeURIComponent("Não foi possível trocar a senha.")
+        : "ok=" + encodeURIComponent("Senha trocada. Avise o usuário para entrar com a nova senha; ele foi desconectado dos aparelhos."))
+  );
+}
+
 export async function adjustPremium(formData: FormData) {
   await requireAdmin();
   const id = str(formData.get("id"));

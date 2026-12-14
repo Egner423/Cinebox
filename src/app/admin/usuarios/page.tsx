@@ -4,7 +4,7 @@ import { first, parsePage } from "@/components/CatalogView";
 import { Pager } from "@/components/Pager";
 import { daysLeft, formatDate, isPremiumActive } from "@/lib/premium";
 import { Badge, Card, Flash, PageHeader, btnDanger, btnGhost, inputCls } from "@/components/admin/ui";
-import { adjustPremium, setBlocked } from "@/app/admin/actions";
+import { adjustPremium, resetUserPassword, setBlocked } from "@/app/admin/actions";
 import { ConfirmButton } from "@/components/admin/ConfirmButton";
 
 export const metadata: Metadata = { title: "Usuários" };
@@ -66,6 +66,14 @@ export default async function UsersPage({ searchParams }: PageProps<"/admin/usua
                       <input name="days" type="number" required placeholder="dias (ex.: 30 ou -7)" aria-label="Dias de Premium" className={inputCls + " !w-44"} />
                       <ConfirmButton message="Ajustar o Premium deste usuário?" className={btnGhost}>
                         Ajustar Premium
+                      </ConfirmButton>
+                    </form>
+                    <form action={resetUserPassword} className="flex items-center gap-2">
+                      <input type="hidden" name="id" value={u.id} />
+                      <input type="hidden" name="q" value={q} />
+                      <input name="password" type="text" required minLength={8} maxLength={72} autoComplete="off" placeholder="nova senha (mín. 8)" aria-label="Nova senha do usuário" className={inputCls + " !w-44"} />
+                      <ConfirmButton message="Trocar a senha deste usuário? Ele será desconectado dos aparelhos." className={btnGhost}>
+                        Trocar senha
                       </ConfirmButton>
                     </form>
                     <form action={setBlocked}>
