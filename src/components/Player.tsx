@@ -22,6 +22,7 @@ import {
   VolumeX,
 } from "lucide-react";
 import { getBrowserClient } from "@/lib/supabase/browser";
+import { supabaseKey, supabaseUrl } from "@/lib/env";
 import { cn, formatClock } from "@/lib/utils";
 import { enterCinemaMode, exitCinemaMode, hasNativeImmersive } from "@/lib/immersive";
 
@@ -151,6 +152,38 @@ export function Player(props: PlayerProps) {
       void saveFrom(v);
     };
   }, [saveFrom]);
+
+  // ---------- autorização de assistir (vale só enquanto o player está aberto) ----------
+  // Ao fechar o filme, a autorização termina: para voltar, o usuário vê um anúncio de novo.
+  // Se o app for fechado à força, ela expira sozinha em ~100 s sem renovação.
+  useEffect(() => {
+    const sb = getBrowserClient();
+    const args = { p_title_id: titleId, p_episode_id: episodeId };
+    let token: string | null = null;
+    const loadToken = async () => {
+      const { data } = await sb.auth.getSession();
+      token = data.session?.access_token ?? null;
+    };
+    void loadToken();
+    const id = window.setInterval(() => {
+      void loadToken().then(() => sb.rpc("touch_watch", args));
+    }, 30000);
+    const end = () => {
+      if (!token) return;
+      void fetch(`${supabaseUrl()}/rest/v1/rpc/end_watch`, {
+        method: "POST",
+        keepalive: true,
+        headers: { apikey: supabaseKey(), Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+        body: JSON.stringify(args),
+      }).catch(() => {});
+    };
+    window.addEventListener("pagehide", end);
+    return () => {
+      window.clearInterval(id);
+      window.removeEventListener("pagehide", end);
+      end();
+    };
+  }, [titleId, episodeId]);
 
   // ---------- fonte do vídeo (MP4 direto ou HLS) ----------
   useEffect(() => {

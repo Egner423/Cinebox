@@ -279,6 +279,8 @@ export type Database = {
         Returns: AdminUserRow[];
       };
       admin_reset_user_password: { Args: { p_user_id: string; p_new_password: string }; Returns: undefined };
+      touch_watch: { Args: { p_title_id: string; p_episode_id?: string | null }; Returns: undefined };
+      end_watch: { Args: { p_title_id: string; p_episode_id?: string | null }; Returns: undefined };
       admin_set_blocked: { Args: { p_user_id: string; p_blocked: boolean }; Returns: undefined };
       admin_adjust_premium: { Args: { p_user_id: string; p_days: number }; Returns: string | null };
     };
