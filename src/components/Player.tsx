@@ -7,6 +7,7 @@ import type Hls from "hls.js";
 import {
   ArrowLeft,
   Captions,
+  Crop,
   Gauge,
   Loader2,
   Maximize,
@@ -44,7 +45,9 @@ const SPEEDS = [0.75, 1, 1.25, 1.5, 2];
 type WebkitVideo = HTMLVideoElement & { webkitEnterFullscreen?: () => void };
 type Opt = { index: number; label: string };
 type LockableOrientation = ScreenOrientation & { lock?: (o: string) => Promise<void> };
-type MenuName = "speed" | "quality" | "subs" | null;
+type MenuName = "speed" | "quality" | "subs" | "fit" | null;
+type FitMode = "contain" | "cover" | "zoom";
+const FIT_LABEL: Record<FitMode, string> = { contain: "Ajustar (inteiro)", cover: "Preencher tela", zoom: "Ampliar (corta bordas pretas)" };
 
 export function Player(props: PlayerProps) {
   const { userId, titleId, episodeId, title, subtitle, src, format, startAt, backHref, nextHref, nextEpisodeId, nextLabel } =
@@ -70,6 +73,29 @@ export function Player(props: PlayerProps) {
   const [error, setError] = useState<string | null>(null);
   const [fullscreen, setFullscreen] = useState(false);
   const [menu, setMenu] = useState<MenuName>(null);
+  const [fit, setFit] = useState<FitMode>("contain");
+
+  useEffect(() => {
+    const t = window.setTimeout(() => {
+      try {
+        const saved = localStorage.getItem("cinebox:player-fit");
+        if (saved === "cover" || saved === "zoom") setFit(saved);
+      } catch {
+        /* sem armazenamento: segue no padrão */
+      }
+    }, 0);
+    return () => window.clearTimeout(t);
+  }, []);
+
+  function pickFit(m: FitMode) {
+    setFit(m);
+    setMenu(null);
+    try {
+      localStorage.setItem("cinebox:player-fit", m);
+    } catch {
+      /* ignora */
+    }
+  }
   const [levels, setLevels] = useState<Opt[]>([]);
   const [level, setLevel] = useState(-1);
   const [subs, setSubs] = useState<Opt[]>([]);
@@ -416,7 +442,7 @@ export function Player(props: PlayerProps) {
           setError("Não foi possível carregar o vídeo. Verifique sua conexão.");
           window.dispatchEvent(new Event("cinebox:network-problem"));
         }}
-        className="h-full w-full object-contain"
+        className={cn("h-full w-full", fit === "contain" ? "object-contain" : "object-cover", fit === "zoom" && "scale-[1.3]")}
       />
 
       {/* área de toque: alterna os controles; toque duplo nas laterais avança ou volta 10s */}
@@ -649,6 +675,26 @@ export function Player(props: PlayerProps) {
                       }}
                     >
                       {sp}x
+                    </MenuItem>
+                  ))}
+                </MenuList>
+              )}
+            </div>
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setMenu((m) => (m === "fit" ? null : "fit"))}
+                aria-label="Preencher tela"
+                aria-expanded={menu === "fit"}
+                className="grid h-10 w-10 place-items-center rounded-full hover:bg-white/10"
+              >
+                <Crop size={18} />
+              </button>
+              {menu === "fit" && (
+                <MenuList>
+                  {(Object.keys(FIT_LABEL) as FitMode[]).map((m) => (
+                    <MenuItem key={m} active={fit === m} onClick={() => pickFit(m)}>
+                      {FIT_LABEL[m]}
                     </MenuItem>
                   ))}
                 </MenuList>
