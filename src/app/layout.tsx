@@ -3,6 +3,7 @@ import "@fontsource-variable/outfit";
 import "@fontsource-variable/cinzel";
 import "./globals.css";
 import { Header } from "@/components/Header";
+import { UploadQueueProvider } from "@/components/admin/UploadQueue";
 import { BottomNav } from "@/components/BottomNav";
 import { Footer } from "@/components/Footer";
 import { PrivateDnsGate } from "@/components/PrivateDnsGate";
@@ -34,13 +35,15 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="pt-BR" className="h-full">
       <body className="flex min-h-full flex-col">
-        <Header />
-        <div className="flex-1 pb-20 md:pb-0">{children}</div>
-        <Footer />
-        <BottomNav />
+        <UploadQueueProvider>
+          <Header />
+          <div className="flex-1 pb-20 md:pb-0">{children}</div>
+          <Footer />
+          <BottomNav />
           <PrivateDnsGate />
           <PremiumNotice />
           <ConnectionCheck supabaseOrigin={supabaseUrl()} bunnyHost={bunnyConfig()?.cdnHost ?? null} />
+        </UploadQueueProvider>
       </body>
     </html>
   );
