@@ -1,8 +1,10 @@
 "use server";
 
 import { createHash } from "node:crypto";
+import { revalidateTag } from "next/cache";
 import { requireAdmin } from "@/lib/auth";
 import { bunnyConfig } from "@/lib/bunny";
+import { createServerSupabase } from "@/lib/supabase/server";
 
 export type BunnyUploadTicket = {
   videoId: string;
@@ -65,4 +67,38 @@ export async function getBunnyStatus(videoId: string): Promise<{ status: number;
   } catch {
     return null;
   }
+}
+
+/**
+ * Liga um vídeo já enviado à Bunny ao filme ou episódio (substitui o vídeo anterior).
+ * Só aceita endereços do CDN da própria biblioteca configurada.
+ */
+export async function attachBunnyVideo(
+  kind: "movie" | "episode",
+  id: string,
+  playbackUrl: string,
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  await requireAdmin();
+  const cfg = bunnyConfig();
+  if (!cfg) return { ok: false, error: "A Bunny ainda não está configurada no servidor." };
+  if (!GUID.test(id)) return { ok: false, error: "Identificador inválido." };
+  let valid = false;
+  try {
+    const u = new URL(playbackUrl);
+    valid = u.protocol === "https:" && u.hostname === cfg.cdnHost && u.pathname.endsWith("/playlist.m3u8");
+  } catch {
+    valid = false;
+  }
+  if (!valid) return { ok: false, error: "Endereço de vídeo inválido." };
+
+  const supabase = await createServerSupabase();
+  const col = kind === "movie" ? "title_id" : "episode_id";
+  const { error: delErr } = await supabase.from("video_sources").delete().eq(col, id);
+  if (delErr) return { ok: false, error: "Não foi possível atualizar o vídeo." };
+  const { error } = await supabase
+    .from("video_sources")
+    .insert(kind === "movie" ? { title_id: id, url: playbackUrl, format: "hls" } : { episode_id: id, url: playbackUrl, format: "hls" });
+  if (error) return { ok: false, error: "Não foi possível ligar o vídeo ao título." };
+  revalidateTag("catalog", "max");
+  return { ok: true };
 }

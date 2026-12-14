@@ -1,9 +1,10 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2, Search } from "lucide-react";
 import { VideoUploader } from "@/components/admin/VideoUploader";
+import { useUploadQueue } from "@/components/admin/UploadQueue";
 import { ImageUploader } from "@/components/admin/ImageUploader";
 import { Card, Field, btnGhost, btnGold, inputCls } from "@/components/admin/ui";
 import { saveTitle, type TitleInput } from "@/app/admin/actions";
@@ -31,6 +32,8 @@ export function TitleForm({
   bunnyEnabled: boolean;
 }) {
   const router = useRouter();
+  const queue = useUploadQueue();
+  const bgFile = useRef<HTMLInputElement>(null);
   const [pending, start] = useTransition();
   const [f, setF] = useState({
     ...initial,
@@ -88,6 +91,35 @@ export function TitleForm({
     } catch (e) {
       setTmdbMsg(e instanceof Error ? e.message : "Falha ao importar.");
     }
+  }
+
+  // Salva o título (rascunho, se for novo) e envia o vídeo em segundo plano: dá para cadastrar o próximo filme enquanto sobe.
+  function sendInBackground(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    if (!file.type.startsWith("video/")) {
+      setMsg({ ok: false, text: "Escolha um arquivo de vídeo." });
+      return;
+    }
+    if (!f.title.trim()) {
+      setMsg({ ok: false, text: "Preencha o título antes de enviar o vídeo." });
+      return;
+    }
+    setMsg(null);
+    start(async () => {
+      const res = await saveTitle({ ...f, is_published: isNew ? false : f.is_published, video_url: isNew ? "" : f.video_url });
+      if (!res.ok) {
+        setMsg({ ok: false, text: res.error });
+        return;
+      }
+      queue.enqueue(file, f.title.trim(), { kind: "movie", id: f.id }, `/admin/titulos/${f.id}`);
+      if (isNew) router.push(`/admin/titulos/novo?n=${Date.now()}`);
+      else {
+        setMsg({ ok: true, text: "Salvo. O vídeo está sendo enviado em segundo plano." });
+        router.refresh();
+      }
+    });
   }
 
   function submit(e: React.FormEvent) {
@@ -240,6 +272,22 @@ export function TitleForm({
             titleHint={f.title}
             onUploaded={(url) => setF((s) => ({ ...s, video_url: url, video_format: "hls" }))}
           />
+          {bunnyEnabled && (
+            <div className="rounded-xl border border-gold-500/30 bg-gold-500/5 p-3">
+              <button
+                type="button"
+                disabled={pending}
+                onClick={() => bgFile.current?.click()}
+                className="rounded-full bg-gradient-to-r from-gold-300 to-gold-600 px-5 py-2.5 text-sm font-semibold text-black disabled:opacity-60"
+              >
+                Enviar em segundo plano e salvar
+              </button>
+              <input ref={bgFile} type="file" accept="video/*" onChange={sendInBackground} className="sr-only" />
+              <p className="mt-2 text-xs text-zinc-400">
+                Salva o título como rascunho, envia o vídeo para a Bunny sem você esperar e liga o vídeo sozinho. Depois é só publicar. Não feche o app até terminar.
+              </p>
+            </div>
+          )}
           <Field label="Link do vídeo (https)">
             <input type="url" value={f.video_url} onChange={(e) => set("video_url", e.target.value)} placeholder="https://…" className={inputCls} />
           </Field>

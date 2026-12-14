@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { AdminNav } from "@/components/admin/AdminNav";
+import { UploadQueueProvider } from "@/components/admin/UploadQueue";
 import { requireAdmin } from "@/lib/auth";
 
 export const metadata: Metadata = {
@@ -23,7 +24,7 @@ export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
         </Link>
       </div>
       <AdminNav />
-      {children}
+      <UploadQueueProvider>{children}</UploadQueueProvider>
     </div>
   );
 }

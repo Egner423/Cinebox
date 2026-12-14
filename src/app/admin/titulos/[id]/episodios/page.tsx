@@ -164,6 +164,8 @@ function EpisodeFields({
         episodeName={ep.name ?? `Episódio ${ep.episode_number}`}
         initialUrl={video?.url ?? ""}
         initialFormat={video?.format ?? "mp4"}
+        episodeId={ep.id}
+        titleId={titleId}
       />
       <button className={btnGold}>{label}</button>
     </form>

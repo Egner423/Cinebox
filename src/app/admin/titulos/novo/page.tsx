@@ -7,18 +7,20 @@ import { PageHeader } from "@/components/admin/ui";
 export const metadata: Metadata = { title: "Novo título" };
 
 export default async function NewTitle() {
+  const newId = crypto.randomUUID();
   const sb = await createServerSupabase();
   const { data: categories } = await sb.from("categories").select("id, name").order("sort_order").order("name");
   return (
     <>
       <PageHeader title="Novo título" />
       <TitleForm
+        key={newId}
         isNew
         tmdbEnabled={!!process.env.TMDB_ACCESS_TOKEN}
         bunnyEnabled={bunnyEnabled()}
         categories={categories ?? []}
         initial={{
-          id: crypto.randomUUID(),
+          id: newId,
           kind: "movie",
           title: "",
           slug: "",
