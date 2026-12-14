@@ -16,7 +16,7 @@ const ITEMS = [
 /** Navegação fixa na parte de baixo, pensada para o polegar no celular. */
 export function BottomNav() {
   const pathname = usePathname();
-  if (/^\/(assistir|admin|entrar|cadastro)/.test(pathname)) return null;
+  if (pathname.startsWith("/assistir") || pathname.startsWith("/admin")) return null;
 
   return (
     <nav
