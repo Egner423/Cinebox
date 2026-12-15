@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { ArrowLeft, Ban, VideoOff } from "lucide-react";
 import { AdGate } from "@/components/AdGate";
 import { first } from "@/components/CatalogView";
 import { Player } from "@/components/Player";
+import { cookies } from "next/headers";
 import { requireUser } from "@/lib/auth";
 import { createServerSupabase } from "@/lib/supabase/server";
 
@@ -36,6 +37,11 @@ export default async function WatchPage(props: PageProps<"/assistir/[slug]">) {
   const user = await requireUser(`/assistir/${slug}`);
   const sb = await createServerSupabase();
   const backHref = `/titulo/${slug}`;
+
+  // Limite de aparelhos: este aparelho precisa estar registrado na conta (a tela "Meus aparelhos" resolve).
+  const deviceKey = (await cookies()).get("cinebox_device")?.value ?? "";
+  const { data: deviceOk } = await sb.rpc("is_device_registered", { p_device_key: deviceKey || "sem-chave-registrada" });
+  if (!deviceOk) redirect(`/aparelhos?limite=1&next=${encodeURIComponent(`/assistir/${slug}`)}`);
 
   const { data: title, error } = await sb
     .from("titles")

@@ -122,6 +122,14 @@ export default async function ProfilePage(props: PageProps<"/perfil">) {
 
       <NewTitleNotifications />
 
+      <section className="mt-6 rounded-2xl border border-white/10 bg-ink-900 p-5">
+        <h2 className="font-display text-lg text-white">Meus aparelhos</h2>
+        <p className="mt-2 text-sm text-zinc-400">Sua conta pode ser usada em até 2 aparelhos. Veja quais são e remova os que não usa mais.</p>
+        <Link href="/aparelhos" className="mt-4 inline-block rounded-full border border-gold-500/50 px-5 py-2.5 text-sm text-gold-300 hover:bg-gold-500/10">
+          Ver meus aparelhos
+        </Link>
+      </section>
+
       <section className="mt-6 flex flex-wrap gap-3">
         <Link
           href="/continuar"

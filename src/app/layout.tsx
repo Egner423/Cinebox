@@ -7,6 +7,7 @@ import { UploadQueueProvider } from "@/components/admin/UploadQueue";
 import { BottomNav } from "@/components/BottomNav";
 import { Footer } from "@/components/Footer";
 import { PrivateDnsGate } from "@/components/PrivateDnsGate";
+import { DeviceGate } from "@/components/DeviceGate";
 import { PremiumNotice } from "@/components/PremiumNotice";
 import { ConnectionCheck } from "@/components/ConnectionCheck";
 import { bunnyConfig } from "@/lib/bunny";
@@ -40,6 +41,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           <div className="flex-1 pb-20 md:pb-0">{children}</div>
           <Footer />
           <BottomNav />
+          <DeviceGate />
           <PrivateDnsGate />
           <PremiumNotice />
           <ConnectionCheck supabaseOrigin={supabaseUrl()} bunnyHost={bunnyConfig()?.cdnHost ?? null} />

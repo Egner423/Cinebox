@@ -96,6 +96,7 @@ export type ProfileRow = {
 };
 
 export type AnnouncementRow = { id: string; title: string; body: string; is_active: boolean; created_at: string };
+export type UserDeviceRow = { id: string; user_id: string; device_key: string; name: string; created_at: string; last_seen: string };
 export type MyListRow = { user_id: string; title_id: string; added_at: string };
 
 export type WatchHistoryRow = {
@@ -231,6 +232,7 @@ export type Database = {
         ]
       >;
       announcements: Table<AnnouncementRow, "title">;
+      user_devices: Table<UserDeviceRow, "user_id" | "device_key">;
       profiles: Table<ProfileRow, "id">;
       plans: Table<PlanRow, "id" | "name" | "days" | "price_cents">;
       app_settings: Table<AppSettingRow, "key">;
@@ -282,6 +284,9 @@ export type Database = {
         Returns: AdminUserRow[];
       };
       admin_reset_user_password: { Args: { p_user_id: string; p_new_password: string }; Returns: undefined };
+      register_device: { Args: { p_device_key: string; p_name?: string }; Returns: { ok: boolean; reason?: string; limit?: number } };
+      remove_device: { Args: { p_device_id: string }; Returns: undefined };
+      is_device_registered: { Args: { p_device_key: string }; Returns: boolean };
       touch_watch: { Args: { p_title_id: string; p_episode_id?: string | null }; Returns: undefined };
       end_watch: { Args: { p_title_id: string; p_episode_id?: string | null }; Returns: undefined };
       admin_set_blocked: { Args: { p_user_id: string; p_blocked: boolean }; Returns: undefined };
