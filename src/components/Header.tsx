@@ -1,5 +1,7 @@
 "use client";
 
+import { RecentSearches } from "@/components/RecentSearches";
+import { addSearch } from "@/lib/search-history";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -37,6 +39,7 @@ export function Header() {
     const q = query.trim();
     if (!q) return;
     setSearchOpen(false);
+    addSearch(q);
     router.push(`/buscar?q=${encodeURIComponent(q)}`);
   }
 
@@ -108,6 +111,16 @@ export function Header() {
             placeholder="Buscar filmes e séries"
             className="w-full rounded-full border border-gold-500/40 bg-white/10 px-4 py-2.5 text-sm outline-none placeholder:text-zinc-500"
           />
+          {!query && (
+            <RecentSearches
+              className="mt-3"
+              onPick={(q) => {
+                setSearchOpen(false);
+                addSearch(q);
+                router.push(`/buscar?q=${encodeURIComponent(q)}`);
+              }}
+            />
+          )}
         </form>
       )}
     </header>

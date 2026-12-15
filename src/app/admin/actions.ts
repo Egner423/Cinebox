@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { requireAdmin } from "@/lib/auth";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { slugify } from "@/lib/utils";
+import { findBestId, getDetails, parseLine, type TmdbKind } from "@/lib/tmdb";
 
 /**
  * Toda ação passa por requireAdmin() e usa a sessão do próprio admin.
@@ -574,4 +575,131 @@ export async function deleteAnnouncement(formData: FormData) {
   await logAdmin(supabase, "Aviso excluído", id.slice(0, 8));
   revalidatePath("/novidades");
   redirect("/admin/avisos?ok=" + encodeURIComponent("Aviso excluído."));
+}
+
+
+/* ───────────── Vídeos com problema ───────────── */
+
+export async function resolveVideoProblem(formData: FormData) {
+  await requireAdmin();
+  const titleId = str(formData.get("title_id"));
+  const episodeRaw = str(formData.get("episode_id"));
+  if (!UUID.test(titleId) || (episodeRaw && !UUID.test(episodeRaw))) return;
+  const supabase = await createServerSupabase();
+  const { error } = await supabase.rpc("admin_resolve_video_reports", {
+    p_title_id: titleId,
+    p_episode_id: episodeRaw || null,
+  });
+  if (error) redirect("/admin/problemas?erro=" + encodeURIComponent("Não foi possível marcar como resolvido."));
+  await logAdmin(supabase, "Problema de vídeo resolvido", str(formData.get("label")).slice(0, 150) || titleId);
+  revalidatePath("/admin", "layout");
+  redirect("/admin/problemas?ok=" + encodeURIComponent("Marcado como resolvido."));
+}
+
+
+/* ───────────── Importar vários títulos (TMDB) ───────────── */
+
+export type BulkItem = {
+  line: string;
+  status: "importado" | "ja_existe" | "nao_encontrado" | "erro";
+  title?: string;
+  id?: string;
+};
+
+const BULK_MAX = 20;
+
+/** Cria rascunhos (não publicados) a partir de uma lista de nomes. O vídeo é adicionado depois, em cada título. */
+export async function bulkImportTitles(kind: TmdbKind, text: string): Promise<{ ok: true; items: BulkItem[] } | { ok: false; error: string }> {
+  await requireAdmin();
+  const token = process.env.TMDB_ACCESS_TOKEN;
+  if (!token) return { ok: false, error: "A integração com o TMDB ainda não foi configurada (falta a chave TMDB_ACCESS_TOKEN)." };
+  if (kind !== "movie" && kind !== "series") return { ok: false, error: "Tipo inválido." };
+
+  const seen = new Set<string>();
+  const lines = text
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter((l) => {
+      const k = l.toLowerCase();
+      if (!l || seen.has(k)) return false;
+      seen.add(k);
+      return true;
+    });
+  if (lines.length === 0) return { ok: false, error: "Escreva pelo menos um nome (um por linha)." };
+  if (lines.length > BULK_MAX) return { ok: false, error: `Envie no máximo ${BULK_MAX} nomes por vez.` };
+
+  const supabase = await createServerSupabase();
+  const { data: cats } = await supabase.from("categories").select("id, name");
+  const items: BulkItem[] = [];
+
+  for (const line of lines) {
+    try {
+      const parsed = parseLine(line);
+      if (!parsed) {
+        items.push({ line, status: "nao_encontrado" });
+        continue;
+      }
+      const tmdbId = await findBestId(token, kind, parsed.name, parsed.year);
+      if (!tmdbId) {
+        items.push({ line, status: "nao_encontrado" });
+        continue;
+      }
+      const { data: dup } = await supabase.from("titles").select("id, title").eq("tmdb_id", tmdbId).eq("kind", kind).maybeSingle();
+      if (dup) {
+        items.push({ line, status: "ja_existe", title: dup.title, id: dup.id });
+        continue;
+      }
+      const d = await getDetails(token, kind, tmdbId);
+      if (!d.title) {
+        items.push({ line, status: "nao_encontrado" });
+        continue;
+      }
+
+      // Endereço (slug) único.
+      const base = slugify(d.title) || `titulo-${tmdbId}`;
+      const candidates = [base, d.release_year ? `${base}-${d.release_year}` : `${base}-${tmdbId}`, `${base}-${tmdbId}`];
+      let slug = candidates[candidates.length - 1];
+      for (const c of candidates) {
+        const { data: taken } = await supabase.from("titles").select("id").eq("slug", c).maybeSingle();
+        if (!taken) {
+          slug = c;
+          break;
+        }
+      }
+
+      const id = crypto.randomUUID();
+      const { error } = await supabase.from("titles").insert({
+        id,
+        kind,
+        title: d.title.slice(0, 200),
+        slug,
+        synopsis: d.synopsis ? d.synopsis.slice(0, 5000) : null,
+        release_year: d.release_year,
+        duration_minutes: d.duration_minutes,
+        tmdb_id: d.tmdb_id,
+        tmdb_poster_path: d.poster,
+        tmdb_backdrop_path: d.backdrop,
+        is_published: false,
+        is_featured: false,
+      });
+      if (error) {
+        items.push({ line, status: "erro", title: d.title });
+        continue;
+      }
+      const genreIds = (cats ?? [])
+        .filter((c) => d.genres.some((g) => g.toLowerCase() === c.name.toLowerCase()))
+        .map((c) => ({ title_id: id, category_id: c.id }));
+      if (genreIds.length > 0) await supabase.from("title_categories").insert(genreIds);
+      items.push({ line, status: "importado", title: d.title, id });
+    } catch {
+      items.push({ line, status: "erro" });
+    }
+  }
+
+  const done = items.filter((i) => i.status === "importado").length;
+  if (done > 0) {
+    await logAdmin(supabase, "Títulos importados do TMDB", `${done} rascunho(s)`, items.filter((i) => i.status === "importado").map((i) => i.title).join(", ").slice(0, 450));
+    refreshCatalog();
+  }
+  return { ok: true, items };
 }

@@ -19,11 +19,12 @@ function Stat({ label, value, href, tone }: { label: string; value: number | str
 
 export default async function AdminDashboard() {
   const sb = await createServerSupabase();
-  const [{ data: stats, error }, movies, series, cats] = await Promise.all([
+  const [{ data: stats, error }, movies, series, cats, { data: problems }] = await Promise.all([
     sb.rpc("admin_stats"),
     sb.from("titles").select("id", { count: "exact", head: true }).eq("kind", "movie"),
     sb.from("titles").select("id", { count: "exact", head: true }).eq("kind", "series"),
     sb.from("categories").select("id", { count: "exact", head: true }),
+    sb.rpc("admin_problem_summary"),
   ]);
 
   return (
@@ -37,6 +38,15 @@ export default async function AdminDashboard() {
           </Link>
         }
       />
+      {problems && problems.videos > 0 && (
+        <Link
+          href="/admin/problemas"
+          className="mb-4 block rounded-xl border border-red-500/40 bg-red-500/10 p-3 text-sm text-red-200 transition hover:bg-red-500/15"
+        >
+          ⚠ {problems.videos} vídeo(s) com problema reportado
+          {problems.critical > 0 ? ` — ${problems.critical} com 3 ou mais pessoas reclamando` : ""}. Toque para ver.
+        </Link>
+      )}
       {error || !stats ? (
         <p role="alert" className="rounded-lg border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-300">
           Não foi possível carregar as estatísticas.

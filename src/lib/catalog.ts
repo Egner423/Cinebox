@@ -129,6 +129,10 @@ export type CatalogQuery = {
   kind?: "movie" | "series";
   category?: string;
   q?: string;
+  /** Faixa de ano de lançamento (inclusive). */
+  yearFrom?: number;
+  yearTo?: number;
+  sort?: "recent" | "az" | "year";
   page: number;
 };
 
@@ -153,8 +157,15 @@ export const getCatalogPage = unstable_cache(
 
     let builder = sb
       .from("titles")
-      .select(categoryId ? `${CARD_COLUMNS}, title_categories!inner(category_id)` : CARD_COLUMNS)
-      .order("created_at", { ascending: false });
+      .select(categoryId ? `${CARD_COLUMNS}, title_categories!inner(category_id)` : CARD_COLUMNS);
+    builder =
+      query.sort === "az"
+        ? builder.order("title", { ascending: true })
+        : query.sort === "year"
+          ? builder.order("release_year", { ascending: false, nullsFirst: false }).order("created_at", { ascending: false })
+          : builder.order("created_at", { ascending: false });
+    if (query.yearFrom !== undefined) builder = builder.gte("release_year", query.yearFrom);
+    if (query.yearTo !== undefined) builder = builder.lte("release_year", query.yearTo);
 
     if (query.kind) builder = builder.eq("kind", query.kind);
     if (categoryId) builder = builder.eq("title_categories.category_id", categoryId);

@@ -32,19 +32,24 @@ export async function CatalogView({
   basePath,
   query,
   showCategories = true,
+  extraParams,
+  children,
 }: {
   heading: string;
   description?: string;
   basePath: string;
   query: CatalogQuery;
   showCategories?: boolean;
+  /** Parâmetros do endereço a manter na paginação (ex.: filtros da busca). */
+  extraParams?: Record<string, string | undefined>;
+  children?: React.ReactNode;
 }) {
   const [categories, { items, hasMore }] = await Promise.all([
     showCategories ? getCategories() : Promise.resolve([]),
     getCatalogPage(query),
   ]);
 
-  const baseParams = { categoria: query.category, q: query.q };
+  const baseParams = { categoria: query.category, q: query.q, ...extraParams };
 
   return (
     <main className="mx-auto max-w-[1500px] px-4 pb-8 pt-24 sm:px-6 lg:px-10">
@@ -52,6 +57,8 @@ export async function CatalogView({
         <h1 className="font-display text-3xl text-white sm:text-4xl">{heading}</h1>
         {description && <p className="mt-2 text-sm text-zinc-400">{description}</p>}
       </header>
+
+      {children}
 
       {categories.length > 0 && (
         <nav aria-label="Categorias" className="scrollbar-none -mx-4 mb-6 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:px-0">

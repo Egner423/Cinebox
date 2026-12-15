@@ -30,6 +30,8 @@ export default async function AdminTitles({ searchParams }: PageProps<"/admin/ti
   const { data, error } = await query;
   const rows = (data ?? []).slice(0, PAGE_SIZE);
   const hasMore = (data?.length ?? 0) > PAGE_SIZE;
+  const { data: reactionRows } = await sb.rpc("admin_reaction_stats");
+  const reactions = new Map((reactionRows ?? []).map((r) => [r.title_id, r]));
 
   return (
     <>
@@ -37,9 +39,14 @@ export default async function AdminTitles({ searchParams }: PageProps<"/admin/ti
         title="Títulos"
         description="Filmes e séries do catálogo."
         actions={
-          <Link href="/admin/titulos/novo" className={btnGold}>
-            + Novo título
-          </Link>
+          <div className="flex gap-2">
+            <Link href="/admin/titulos/importar" className={btnGhost}>
+              Importar vários
+            </Link>
+            <Link href="/admin/titulos/novo" className={btnGold}>
+              + Novo título
+            </Link>
+          </div>
         }
       />
       <Flash ok={first(sp.ok)} error={first(sp.erro) ?? (error ? "Não foi possível carregar os títulos." : null)} />
@@ -73,6 +80,11 @@ export default async function AdminTitles({ searchParams }: PageProps<"/admin/ti
                     {t.release_year && <Badge>{t.release_year}</Badge>}
                     <Badge tone={t.is_published ? "green" : "amber"}>{t.is_published ? "Publicado" : "Rascunho"}</Badge>
                     {t.is_featured && <Badge tone="gold">Destaque</Badge>}
+                    {reactions.has(t.id) && (
+                      <Badge>
+                        👍 {reactions.get(t.id)!.likes} · 👎 {reactions.get(t.id)!.dislikes}
+                      </Badge>
+                    )}
                     <Badge tone={t.has_video ? "green" : "gray"}>{t.has_video ? "Com vídeo" : "Sem vídeo"}</Badge>
                   </div>
                   <div className="mt-2 flex flex-wrap gap-2">

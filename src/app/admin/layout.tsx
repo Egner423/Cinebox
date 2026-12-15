@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { AdminNav } from "@/components/admin/AdminNav";
 import { requireAdmin } from "@/lib/auth";
+import { createServerSupabase } from "@/lib/supabase/server";
 
 export const metadata: Metadata = {
   title: { default: "Administração", template: "%s | Admin CINEBOX" },
@@ -14,6 +15,7 @@ export const metadata: Metadata = {
  */
 export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
   await requireAdmin();
+  const { data: summary } = await (await createServerSupabase()).rpc("admin_problem_summary");
   return (
     <div className="mx-auto max-w-5xl px-4 pb-10 pt-20 sm:px-6">
       <div className="mb-4 flex items-center justify-between">
@@ -22,7 +24,7 @@ export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
           Ver o site
         </Link>
       </div>
-      <AdminNav />
+      <AdminNav problems={summary?.videos ?? 0} />
       {children}
     </div>
   );

@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { Clock, Play } from "lucide-react";
 import { EpisodeList } from "@/components/EpisodeList";
 import { MyListButton } from "@/components/MyListButton";
+import { ReactionButtons } from "@/components/ReactionButtons";
 import { TitleRow } from "@/components/TitleRow";
 import { getSimilarTitles, getTitleBySlug } from "@/lib/catalog";
 import { bannerUrl, posterUrl } from "@/lib/images";
@@ -114,6 +115,7 @@ export default async function TitlePage(props: PageProps<"/titulo/[slug]">) {
                 </span>
               )}
               <MyListButton titleId={t.id} />
+              <ReactionButtons titleId={t.id} slug={t.slug} />
             </div>
 
             {t.synopsis && (

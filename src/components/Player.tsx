@@ -8,6 +8,7 @@ import {
   ArrowLeft,
   Captions,
   Crop,
+  Flag,
   Gauge,
   Loader2,
   Maximize,
@@ -46,7 +47,14 @@ const SPEEDS = [0.75, 1, 1.25, 1.5, 2];
 type WebkitVideo = HTMLVideoElement & { webkitEnterFullscreen?: () => void };
 type Opt = { index: number; label: string };
 type LockableOrientation = ScreenOrientation & { lock?: (o: string) => Promise<void> };
-type MenuName = "speed" | "quality" | "subs" | "fit" | null;
+type MenuName = "speed" | "quality" | "subs" | "fit" | "report" | null;
+const PROBLEMS: Array<{ kind: string; label: string }> = [
+  { kind: "travando", label: "Está travando" },
+  { kind: "sem_audio", label: "Sem áudio" },
+  { kind: "sem_imagem", label: "Sem imagem" },
+  { kind: "legenda", label: "Legenda errada" },
+  { kind: "outro", label: "Outro problema" },
+];
 type FitMode = "contain" | "cover" | "zoom";
 const FIT_LABEL: Record<FitMode, string> = { contain: "Ajustar (inteiro)", cover: "Preencher tela", zoom: "Ampliar (corta bordas pretas)" };
 
@@ -104,6 +112,23 @@ export function Player(props: PlayerProps) {
   const [needsTap, setNeedsTap] = useState(false);
   const [upNext, setUpNext] = useState<number | null>(null);
   const [flash, setFlash] = useState<string | null>(null);
+  const [stallHint, setStallHint] = useState(false);
+  const stalls = useRef<number[]>([]);
+  const hintShown = useRef(false);
+  const reported = useRef(false);
+
+  async function reportProblem(kind: string) {
+    setMenu(null);
+    setStallHint(false);
+    const { error: err } = await getBrowserClient().rpc("report_video_problem", {
+      p_title_id: titleId,
+      p_episode_id: episodeId,
+      p_kind: kind,
+    });
+    reported.current = !err;
+    setFlash(err ? "Não foi possível enviar. Tente de novo." : "Aviso enviado. Obrigado!");
+    window.setTimeout(() => setFlash(null), 2200);
+  }
 
   // ---------- progresso (Continuar assistindo) ----------
   const saveFrom = useCallback(
@@ -462,7 +487,17 @@ export function Player(props: PlayerProps) {
           setShowUI(true);
           void saveFrom(videoRef.current);
         }}
-        onWaiting={() => setLoading(true)}
+        onWaiting={() => {
+          setLoading(true);
+          // Várias paradas seguidas: oferece avisar o administrador.
+          const now = Date.now();
+          stalls.current = [...stalls.current.filter((t) => now - t < 60000), now];
+          if (stalls.current.length >= 4 && !hintShown.current && !reported.current) {
+            hintShown.current = true;
+            setStallHint(true);
+            window.setTimeout(() => setStallHint(false), 12000);
+          }
+        }}
         onCanPlay={() => setLoading(false)}
         onPlaying={() => setLoading(false)}
         onVolumeChange={(e) => {
@@ -716,6 +751,27 @@ export function Player(props: PlayerProps) {
             <div className="relative">
               <button
                 type="button"
+                onClick={() => setMenu((m) => (m === "report" ? null : "report"))}
+                aria-label="Reportar problema"
+                aria-expanded={menu === "report"}
+                className="grid h-10 w-10 place-items-center rounded-full hover:bg-white/10"
+              >
+                <Flag size={18} />
+              </button>
+              {menu === "report" && (
+                <MenuList>
+                  <li className="px-3 py-1 text-[11px] uppercase tracking-wide text-zinc-500">Reportar problema</li>
+                  {PROBLEMS.map((p) => (
+                    <MenuItem key={p.kind} active={false} onClick={() => void reportProblem(p.kind)}>
+                      {p.label}
+                    </MenuItem>
+                  ))}
+                </MenuList>
+              )}
+            </div>
+            <div className="relative">
+              <button
+                type="button"
                 onClick={() => setMenu((m) => (m === "fit" ? null : "fit"))}
                 aria-label="Preencher tela"
                 aria-expanded={menu === "fit"}
@@ -744,6 +800,18 @@ export function Player(props: PlayerProps) {
           </div>
         </div>
       </div>
+
+      {stallHint && (
+        <div className="absolute inset-x-0 top-16 z-10 flex justify-center px-4">
+          <button
+            type="button"
+            onClick={() => void reportProblem("travando")}
+            className="animate-fade-in rounded-full border border-gold-500/50 bg-black/80 px-4 py-2 text-xs text-gold-200 active:scale-95"
+          >
+            O vídeo está travando? Toque aqui para avisar o administrador
+          </button>
+        </div>
+      )}
 
       {needsTap && !fullscreen && (
         <div className="pointer-events-none absolute inset-x-0 top-16 z-10 flex justify-center">

@@ -201,6 +201,30 @@ export type AdminUserRow = Pick<
   "id" | "username" | "display_name" | "role" | "premium_until" | "is_blocked" | "created_at" | "suspended_until" | "block_reason"
 > & { email: string };
 
+export type VideoProblemRow = {
+  title_id: string;
+  episode_id: string | null;
+  title: string;
+  episode_label: string | null;
+  reports: number;
+  users: number;
+  last_at: string;
+  kinds: string[];
+  notes: string[] | null;
+};
+
+export type EarningsData = {
+  today_cents: number;
+  last7_cents: number;
+  month_cents: number;
+  total_cents: number;
+  approved_count: number;
+  pending_count: number;
+  pending_cents: number;
+  by_month: Array<{ month: string; cents: number; count: number }>;
+  by_plan: Array<{ plan: string; days: number; cents: number; count: number }>;
+};
+
 export type AdminLogRow = { id: number; created_at: string; admin_id: string | null; action: string; target: string | null; details: string | null };
 
 export type Database = {
@@ -299,6 +323,17 @@ export type Database = {
       admin_suspend_user: { Args: { p_user_id: string; p_days: number; p_reason?: string | null }; Returns: string };
       my_suspension: { Args: Record<string, never>; Returns: { suspended: boolean; until?: string | null; reason?: string | null } };
       admin_log_add: { Args: { p_action: string; p_target?: string | null; p_details?: string | null }; Returns: undefined };
+      set_reaction: { Args: { p_title_id: string; p_value: number }; Returns: undefined };
+      title_reaction_stats: { Args: { p_title_id: string }; Returns: { likes: number; dislikes: number; mine: number | null } };
+      admin_reaction_stats: { Args: Record<string, never>; Returns: Array<{ title_id: string; likes: number; dislikes: number }> };
+      report_video_problem: {
+        Args: { p_title_id: string; p_episode_id?: string | null; p_kind: string; p_note?: string | null };
+        Returns: { ok: boolean; duplicate: boolean };
+      };
+      admin_video_problems: { Args: Record<string, never>; Returns: VideoProblemRow[] };
+      admin_resolve_video_reports: { Args: { p_title_id: string; p_episode_id?: string | null }; Returns: number };
+      admin_problem_summary: { Args: Record<string, never>; Returns: { videos: number; critical: number } };
+      admin_earnings: { Args: Record<string, never>; Returns: EarningsData };
       admin_adjust_premium: { Args: { p_user_id: string; p_days: number }; Returns: string | null };
     };
     Enums: { [_ in never]: never };
