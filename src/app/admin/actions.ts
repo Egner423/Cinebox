@@ -20,6 +20,17 @@ function refreshCatalog() {
   revalidateTag("catalog", "max");
 }
 
+type Sb = Awaited<ReturnType<typeof createServerSupabase>>;
+
+/** Registra no histórico do admin. Uma falha aqui nunca desfaz a ação já feita. */
+async function logAdmin(supabase: Sb, action: string, target?: string | null, details?: string | null) {
+  try {
+    await supabase.rpc("admin_log_add", { p_action: action, p_target: target ?? null, p_details: details ?? null });
+  } catch {
+    // ignorado de propósito
+  }
+}
+
 function str(v: FormDataEntryValue | null) {
   return typeof v === "string" ? v.trim() : "";
 }
@@ -146,6 +157,7 @@ export async function saveTitle(input: TitleInput): Promise<ActionResult> {
 
   refreshCatalog();
   revalidatePath("/admin/titulos");
+  await logAdmin(supabase, "Título salvo", input.title);
   return { ok: true, id: input.id, message: "Título salvo." };
 }
 
@@ -154,11 +166,12 @@ export async function deleteTitle(formData: FormData) {
   const id = str(formData.get("id"));
   if (!UUID.test(id)) return;
   const supabase = await createServerSupabase();
-  const { data: t } = await supabase.from("titles").select("poster_path, banner_path").eq("id", id).maybeSingle();
+  const { data: t } = await supabase.from("titles").select("title, poster_path, banner_path").eq("id", id).maybeSingle();
   const { error } = await supabase.from("titles").delete().eq("id", id);
   if (error) redirect("/admin/titulos?erro=" + encodeURIComponent("Não foi possível excluir o título."));
   if (t?.poster_path) await supabase.storage.from("posters").remove([t.poster_path]);
   if (t?.banner_path) await supabase.storage.from("banners").remove([t.banner_path]);
+  await logAdmin(supabase, "Título excluído", t?.title ?? id);
   refreshCatalog();
   redirect("/admin/titulos?ok=" + encodeURIComponent("Título excluído."));
 }
@@ -168,7 +181,10 @@ export async function setPublished(formData: FormData) {
   const id = str(formData.get("id"));
   if (!UUID.test(id)) return;
   const supabase = await createServerSupabase();
-  await supabase.from("titles").update({ is_published: str(formData.get("value")) === "true" }).eq("id", id);
+  const publish = str(formData.get("value")) === "true";
+  const { data: pt } = await supabase.from("titles").select("title").eq("id", id).maybeSingle();
+  await supabase.from("titles").update({ is_published: publish }).eq("id", id);
+  await logAdmin(supabase, publish ? "Título publicado" : "Título ocultado", pt?.title ?? id);
   refreshCatalog();
   revalidatePath("/admin/titulos");
 }
@@ -201,8 +217,10 @@ export async function deleteCategory(formData: FormData) {
   const id = str(formData.get("id"));
   if (!UUID.test(id)) return;
   const supabase = await createServerSupabase();
+  const { data: cat } = await supabase.from("categories").select("name").eq("id", id).maybeSingle();
   const { error } = await supabase.from("categories").delete().eq("id", id);
   if (error) redirect("/admin/categorias?erro=" + encodeURIComponent("Não foi possível excluir."));
+  await logAdmin(supabase, "Categoria excluída", cat?.name ?? id);
   refreshCatalog();
   redirect("/admin/categorias?ok=" + encodeURIComponent("Categoria excluída."));
 }
@@ -311,14 +329,42 @@ export async function setBlocked(formData: FormData) {
   await requireAdmin();
   const id = str(formData.get("id"));
   if (!UUID.test(id)) return;
+  const label = str(formData.get("label")).slice(0, 120) || id;
+  const blocked = str(formData.get("blocked")) === "true";
   const supabase = await createServerSupabase();
-  const { error } = await supabase.rpc("admin_set_blocked", {
-    p_user_id: id,
-    p_blocked: str(formData.get("blocked")) === "true",
-  });
+  const { error } = await supabase.rpc("admin_set_blocked", { p_user_id: id, p_blocked: blocked });
+  if (!error) await logAdmin(supabase, blocked ? "Usuário bloqueado" : "Usuário liberado", label);
   const q = str(formData.get("q"));
   const base = "/admin/usuarios" + (q ? `?q=${encodeURIComponent(q)}&` : "?");
-  redirect(base + (error ? "erro=" + encodeURIComponent(error.message) : "ok=" + encodeURIComponent("Usuário atualizado.")));
+  redirect(
+    base +
+      (error
+        ? "erro=" + encodeURIComponent("Não foi possível atualizar o usuário.")
+        : "ok=" + encodeURIComponent(blocked ? "Usuário bloqueado." : "Usuário liberado.")),
+  );
+}
+
+export async function suspendUser(formData: FormData) {
+  await requireAdmin();
+  const id = str(formData.get("id"));
+  if (!UUID.test(id)) return;
+  const label = str(formData.get("label")).slice(0, 120) || id;
+  const days = Number(str(formData.get("days")));
+  const reason = str(formData.get("reason")).slice(0, 200);
+  const q = str(formData.get("q"));
+  const base = "/admin/usuarios" + (q ? `?q=${encodeURIComponent(q)}&` : "?");
+  if (!Number.isInteger(days) || days < 1 || days > 365) {
+    redirect(base + "erro=" + encodeURIComponent("Informe de 1 a 365 dias."));
+  }
+  const supabase = await createServerSupabase();
+  const { error } = await supabase.rpc("admin_suspend_user", { p_user_id: id, p_days: days, p_reason: reason || null });
+  if (!error) await logAdmin(supabase, "Usuário suspenso", label, `${days} dia(s)${reason ? ` · motivo: ${reason}` : ""}`);
+  redirect(
+    base +
+      (error
+        ? "erro=" + encodeURIComponent("Não foi possível suspender o usuário.")
+        : "ok=" + encodeURIComponent(`Usuário suspenso por ${days} dia(s).`)),
+  );
 }
 
 export async function resetUserPassword(formData: FormData) {
@@ -331,6 +377,7 @@ export async function resetUserPassword(formData: FormData) {
   if (pass.length < 8) redirect(base + "erro=" + encodeURIComponent("A nova senha precisa ter pelo menos 8 caracteres."));
   const supabase = await createServerSupabase();
   const { error } = await supabase.rpc("admin_reset_user_password", { p_user_id: id, p_new_password: pass });
+  if (!error) await logAdmin(supabase, "Senha de usuário trocada", str(formData.get("label")).slice(0, 120) || id);
   redirect(
     base +
       (error
@@ -348,6 +395,7 @@ export async function adjustPremium(formData: FormData) {
   }
   const supabase = await createServerSupabase();
   const { error } = await supabase.rpc("admin_adjust_premium", { p_user_id: id, p_days: days });
+  if (!error) await logAdmin(supabase, "Premium ajustado", str(formData.get("label")).slice(0, 120) || id, `${days > 0 ? "+" : ""}${days} dia(s)`);
   const q = str(formData.get("q"));
   const base = "/admin/usuarios" + (q ? `?q=${encodeURIComponent(q)}&` : "?");
   redirect(base + (error ? "erro=" + encodeURIComponent(error.message) : "ok=" + encodeURIComponent("Premium ajustado.")));
@@ -363,6 +411,7 @@ export async function reviewPayment(formData: FormData) {
   const reason = str(formData.get("reason")) || null;
   const supabase = await createServerSupabase();
   const { error } = await supabase.rpc("review_payment", { p_payment_id: id, p_approve: approve, p_reason: reason });
+  if (!error) await logAdmin(supabase, approve ? "Pagamento aprovado" : "Pagamento recusado", `Pagamento ${id.slice(0, 8)}`, reason);
   redirect(
     "/admin/pagamentos?" +
       (error
@@ -430,7 +479,10 @@ export async function toggleAd(formData: FormData) {
   const id = str(formData.get("id"));
   if (!UUID.test(id)) return;
   const supabase = await createServerSupabase();
-  await supabase.from("ads").update({ is_active: str(formData.get("value")) === "true" }).eq("id", id);
+  const adOn = str(formData.get("value")) === "true";
+  const { data: adRow } = await supabase.from("ads").select("title").eq("id", id).maybeSingle();
+  await supabase.from("ads").update({ is_active: adOn }).eq("id", id);
+  await logAdmin(supabase, adOn ? "Anúncio ativado" : "Anúncio desativado", adRow?.title ?? id);
   revalidatePath("/admin/anuncios");
 }
 
@@ -439,10 +491,11 @@ export async function deleteAd(formData: FormData) {
   const id = str(formData.get("id"));
   if (!UUID.test(id)) return;
   const supabase = await createServerSupabase();
-  const { data: ad } = await supabase.from("ads").select("media_path").eq("id", id).maybeSingle();
+  const { data: ad } = await supabase.from("ads").select("title, media_path").eq("id", id).maybeSingle();
   const { error } = await supabase.from("ads").delete().eq("id", id);
   if (error) redirect("/admin/anuncios?erro=" + encodeURIComponent("Não foi possível excluir o anúncio."));
   if (ad?.media_path) await supabase.storage.from("ads").remove([ad.media_path]);
+  await logAdmin(supabase, "Anúncio excluído", ad?.title ?? id);
   redirect("/admin/anuncios?ok=" + encodeURIComponent("Anúncio excluído."));
 }
 
@@ -459,6 +512,7 @@ export async function saveSettings(formData: FormData) {
   ];
   const { error } = await supabase.from("app_settings").upsert(entries, { onConflict: "key" });
   if (error) redirect("/admin/configuracoes?erro=" + encodeURIComponent("Não foi possível salvar."));
+  await logAdmin(supabase, "Configurações salvas");
   revalidatePath("/", "layout");
   redirect("/admin/configuracoes?ok=" + encodeURIComponent("Configurações salvas."));
 }
@@ -480,6 +534,7 @@ export async function changePassword(formData: FormData) {
   if (authError) back("erro", "A senha atual está incorreta.");
   const { error } = await supabase.auth.updateUser({ password: next });
   if (error) back("erro", "Não foi possível trocar a senha. Tente uma senha mais forte.");
+  await logAdmin(supabase, "Senha do admin alterada");
   back("ok", "Senha alterada com sucesso.");
 }
 
@@ -495,6 +550,7 @@ export async function saveAnnouncement(formData: FormData) {
   const supabase = await createServerSupabase();
   const { error } = await supabase.from("announcements").insert({ title, body, is_active: true });
   if (error) redirect("/admin/avisos?erro=" + encodeURIComponent("Não foi possível publicar o aviso."));
+  await logAdmin(supabase, "Aviso publicado", title);
   revalidatePath("/novidades");
   redirect("/admin/avisos?ok=" + encodeURIComponent("Aviso publicado. Os usuários já veem o sino com novidade."));
 }
@@ -515,6 +571,7 @@ export async function deleteAnnouncement(formData: FormData) {
   if (!UUID.test(id)) return;
   const supabase = await createServerSupabase();
   await supabase.from("announcements").delete().eq("id", id);
+  await logAdmin(supabase, "Aviso excluído", id.slice(0, 8));
   revalidatePath("/novidades");
   redirect("/admin/avisos?ok=" + encodeURIComponent("Aviso excluído."));
 }

@@ -7,6 +7,7 @@ import { UploadQueueProvider } from "@/components/admin/UploadQueue";
 import { BottomNav } from "@/components/BottomNav";
 import { Footer } from "@/components/Footer";
 import { PrivateDnsGate } from "@/components/PrivateDnsGate";
+import { RecoveryRedirect } from "@/components/RecoveryRedirect";
 import { DeviceGate } from "@/components/DeviceGate";
 import { PremiumNotice } from "@/components/PremiumNotice";
 import { ConnectionCheck } from "@/components/ConnectionCheck";
@@ -41,6 +42,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           <div className="flex-1 pb-20 md:pb-0">{children}</div>
           <Footer />
           <BottomNav />
+          <RecoveryRedirect />
           <DeviceGate />
           <PrivateDnsGate />
           <PremiumNotice />

@@ -5,7 +5,8 @@ import { notFound } from "next/navigation";
 import { Clock, Play } from "lucide-react";
 import { EpisodeList } from "@/components/EpisodeList";
 import { MyListButton } from "@/components/MyListButton";
-import { getTitleBySlug } from "@/lib/catalog";
+import { TitleRow } from "@/components/TitleRow";
+import { getSimilarTitles, getTitleBySlug } from "@/lib/catalog";
 import { bannerUrl, posterUrl } from "@/lib/images";
 import { formatDuration, kindLabel } from "@/lib/utils";
 
@@ -37,6 +38,12 @@ export default async function TitlePage(props: PageProps<"/titulo/[slug]">) {
   const banner = bannerUrl(t) ?? posterUrl(t, "w780");
   const duration = formatDuration(t.duration_minutes);
   const isSeries = t.kind === "series";
+  const similar = await getSimilarTitles(
+    t.id,
+    t.kind,
+    t.categories.map((c) => c.id),
+    14,
+  );
 
   return (
     <main>
@@ -126,6 +133,12 @@ export default async function TitlePage(props: PageProps<"/titulo/[slug]">) {
           </h2>
           <EpisodeList slug={t.slug} seasons={t.seasons} playable={t.has_video} />
         </section>
+      )}
+
+      {similar.length > 0 && (
+        <div className="mt-12 pb-10">
+          <TitleRow heading="Títulos parecidos" titles={similar} />
+        </div>
       )}
     </main>
   );

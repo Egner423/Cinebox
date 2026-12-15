@@ -202,3 +202,47 @@ export const getTitleBySlug = unstable_cache(
   ["title-by-slug"],
   cacheOpts,
 );
+
+/** Top 10 da semana: os mais assistidos (por pessoas diferentes) nos últimos 7 dias. Vazio se ninguém assistiu. */
+export const getTopWeek = unstable_cache(
+  async (): Promise<TitleCardData[]> => {
+    const sb = createPublicSupabase();
+    const { data: ranking, error } = await sb.rpc("top_titles_week", { p_limit: 10 });
+    if (error) throw new Error(`Falha ao carregar o Top 10: ${error.message}`);
+    const ids = (ranking ?? []).map((r) => r.title_id);
+    if (ids.length === 0) return [];
+    const { data, error: titlesError } = await sb.from("titles").select(CARD_COLUMNS).in("id", ids);
+    if (titlesError) throw new Error(`Falha ao carregar o Top 10: ${titlesError.message}`);
+    const byId = new Map((data ?? []).map((t) => [t.id, t as unknown as TitleCardData]));
+    return ids.map((id) => byId.get(id)).filter((t): t is TitleCardData => !!t);
+  },
+  ["top-week"],
+  { revalidate: 3600, tags: [CATALOG_TAG] },
+);
+
+/** Parecidos: mesmo tipo e o maior número de categorias em comum. */
+export const getSimilarTitles = unstable_cache(
+  async (titleId: string, kind: "movie" | "series", categoryIds: string[], limit: number): Promise<TitleCardData[]> => {
+    if (categoryIds.length === 0) return [];
+    const sb = createPublicSupabase();
+    const { data, error } = await sb
+      .from("titles")
+      .select(`${CARD_COLUMNS}, title_categories!inner(category_id)`)
+      .in("title_categories.category_id", categoryIds)
+      .neq("id", titleId)
+      .eq("kind", kind)
+      .order("created_at", { ascending: false })
+      .limit(80);
+    if (error) throw new Error(`Falha ao carregar títulos parecidos: ${error.message}`);
+    const rows = (data ?? []) as unknown as Array<TitleCardData & { title_categories: Array<{ category_id: string }> }>;
+    const seen = new Map<string, { t: TitleCardData; score: number }>();
+    for (const { title_categories, ...t } of rows) {
+      const score = title_categories.filter((c) => categoryIds.includes(c.category_id)).length;
+      const prev = seen.get(t.id);
+      seen.set(t.id, { t, score: Math.max(score, prev?.score ?? 0) });
+    }
+    return [...seen.values()].sort((a, b) => b.score - a.score).slice(0, limit).map((x) => x.t);
+  },
+  ["similar-titles"],
+  cacheOpts,
+);

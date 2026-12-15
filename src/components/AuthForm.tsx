@@ -128,6 +128,13 @@ export function AuthForm({ mode, next }: { mode: "login" | "signup"; next: strin
           className={inputCls}
         />
       </label>
+      {isLogin && (
+        <p className="-mt-1 text-right text-sm">
+          <Link href="/esqueci-senha" className="text-gold-400 hover:underline">
+            Esqueci minha senha
+          </Link>
+        </p>
+      )}
 
       {error && (
         <p role="alert" className="rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-sm text-red-300">

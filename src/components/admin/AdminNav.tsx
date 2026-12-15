@@ -13,6 +13,7 @@ const ITEMS = [
   { href: "/admin/anuncios", label: "Anúncios" },
   { href: "/admin/avisos", label: "Avisos" },
   { href: "/admin/configuracoes", label: "Configurações" },
+  { href: "/admin/historico", label: "Histórico" },
   { href: "/admin/seguranca", label: "Segurança" },
 ];
 

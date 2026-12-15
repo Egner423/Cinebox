@@ -7,10 +7,12 @@ export function TitleRow({
   heading,
   titles,
   href,
+  ranked,
 }: {
   heading: string;
   titles: TitleCardData[];
   href?: string;
+  ranked?: boolean;
 }) {
   if (titles.length === 0) return null;
   return (
@@ -32,7 +34,19 @@ export function TitleRow({
       <ul className="scrollbar-none flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2 sm:gap-4 sm:px-6 lg:px-10">
         {titles.map((t, i) => (
           <li key={t.id} className="w-[38vw] shrink-0 snap-start sm:w-40 md:w-44 lg:w-48">
-            <TitleCard title={t} priority={i < 3} />
+            {ranked ? (
+              <div className="relative">
+                <TitleCard title={t} priority={i < 3} />
+                <span
+                  aria-label={`Posição ${i + 1}`}
+                  className="pointer-events-none absolute -left-1 bottom-2 z-10 font-display text-6xl font-bold leading-none text-gold-400 [text-shadow:0_2px_12px_rgba(0,0,0,0.95)] sm:text-7xl"
+                >
+                  {i + 1}
+                </span>
+              </div>
+            ) : (
+              <TitleCard title={t} priority={i < 3} />
+            )}
           </li>
         ))}
       </ul>

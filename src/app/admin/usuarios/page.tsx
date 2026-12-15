@@ -4,7 +4,7 @@ import { first, parsePage } from "@/components/CatalogView";
 import { Pager } from "@/components/Pager";
 import { daysLeft, formatDate, isPremiumActive } from "@/lib/premium";
 import { Badge, Card, Flash, PageHeader, btnDanger, btnGhost, inputCls } from "@/components/admin/ui";
-import { adjustPremium, resetUserPassword, setBlocked } from "@/app/admin/actions";
+import { adjustPremium, resetUserPassword, setBlocked, suspendUser } from "@/app/admin/actions";
 import { ConfirmButton } from "@/components/admin/ConfirmButton";
 
 export const metadata: Metadata = { title: "Usuários" };
@@ -35,6 +35,8 @@ export default async function UsersPage({ searchParams }: PageProps<"/admin/usua
         {rows.map((u) => {
           const premium = isPremiumActive(u.premium_until);
           const isAdmin = u.role === "admin";
+          const label = u.display_name || u.username || u.email;
+          const suspended = !!u.suspended_until && new Date(u.suspended_until) > new Date();
           return (
             <li key={u.id}>
               <Card>
@@ -49,6 +51,7 @@ export default async function UsersPage({ searchParams }: PageProps<"/admin/usua
                     {isAdmin && <Badge tone="gold">Administrador</Badge>}
                     <Badge tone={premium ? "gold" : "gray"}>{premium ? "Premium" : "Free"}</Badge>
                     {u.is_blocked && <Badge tone="red">Bloqueado</Badge>}
+                    {!u.is_blocked && suspended && <Badge tone="red">Suspenso até {formatDate(u.suspended_until)}</Badge>}
                   </div>
                 </div>
                 <p className="mt-2 text-sm text-zinc-400">
@@ -58,10 +61,14 @@ export default async function UsersPage({ searchParams }: PageProps<"/admin/usua
                       ? `Premium expirou em ${formatDate(u.premium_until)}`
                       : "Nunca foi Premium"}
                 </p>
+                {(u.is_blocked || suspended) && u.block_reason && (
+                  <p className="mt-1 text-xs text-red-300">Motivo: {u.block_reason}</p>
+                )}
                 {!isAdmin && (
                   <div className="mt-3 flex flex-wrap items-center gap-2">
                     <form action={adjustPremium} className="flex items-center gap-2">
                       <input type="hidden" name="id" value={u.id} />
+                      <input type="hidden" name="label" value={label} />
                       <input type="hidden" name="q" value={q} />
                       <input name="days" type="number" required placeholder="dias (ex.: 30 ou -7)" aria-label="Dias de Premium" className={inputCls + " !w-44"} />
                       <ConfirmButton message="Ajustar o Premium deste usuário?" className={btnGhost}>
@@ -70,18 +77,32 @@ export default async function UsersPage({ searchParams }: PageProps<"/admin/usua
                     </form>
                     <form action={resetUserPassword} className="flex items-center gap-2">
                       <input type="hidden" name="id" value={u.id} />
+                      <input type="hidden" name="label" value={label} />
                       <input type="hidden" name="q" value={q} />
                       <input name="password" type="text" required minLength={8} maxLength={72} autoComplete="off" placeholder="nova senha (mín. 8)" aria-label="Nova senha do usuário" className={inputCls + " !w-44"} />
                       <ConfirmButton message="Trocar a senha deste usuário? Ele será desconectado dos aparelhos." className={btnGhost}>
                         Trocar senha
                       </ConfirmButton>
                     </form>
+                    {!u.is_blocked && (
+                      <form action={suspendUser} className="flex flex-wrap items-center gap-2">
+                        <input type="hidden" name="id" value={u.id} />
+                        <input type="hidden" name="label" value={label} />
+                        <input type="hidden" name="q" value={q} />
+                        <input name="days" type="number" min={1} max={365} required placeholder="dias" aria-label="Dias de suspensão" className={inputCls + " !w-24"} />
+                        <input name="reason" type="text" maxLength={200} placeholder="motivo (opcional)" aria-label="Motivo da suspensão" className={inputCls + " !w-44"} />
+                        <ConfirmButton message="Suspender este usuário pelos dias informados? Ele não conseguirá assistir até o fim do prazo." className={btnDanger}>
+                          Suspender
+                        </ConfirmButton>
+                      </form>
+                    )}
                     <form action={setBlocked}>
                       <input type="hidden" name="id" value={u.id} />
+                      <input type="hidden" name="label" value={label} />
                       <input type="hidden" name="q" value={q} />
-                      <input type="hidden" name="blocked" value={String(!u.is_blocked)} />
-                      <ConfirmButton message={u.is_blocked ? "Desbloquear este usuário?" : "Bloquear este usuário? Ele não conseguirá assistir."} className={u.is_blocked ? btnGhost : btnDanger}>
-                        {u.is_blocked ? "Desbloquear" : "Bloquear"}
+                      <input type="hidden" name="blocked" value={String(!(u.is_blocked || suspended))} />
+                      <ConfirmButton message={u.is_blocked || suspended ? "Liberar este usuário agora?" : "Bloquear este usuário? Ele não conseguirá assistir."} className={u.is_blocked || suspended ? btnGhost : btnDanger}>
+                        {u.is_blocked ? "Desbloquear" : suspended ? "Liberar agora" : "Bloquear"}
                       </ConfirmButton>
                     </form>
                   </div>

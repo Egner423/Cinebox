@@ -90,6 +90,8 @@ export type ProfileRow = {
   username: string | null;
   premium_until: string | null;
   is_blocked: boolean;
+  suspended_until: string | null;
+  block_reason: string | null;
   role: "user" | "admin";
   created_at: string;
   updated_at: string;
@@ -196,8 +198,10 @@ export type AdminStats = {
 
 export type AdminUserRow = Pick<
   ProfileRow,
-  "id" | "username" | "display_name" | "role" | "premium_until" | "is_blocked" | "created_at"
+  "id" | "username" | "display_name" | "role" | "premium_until" | "is_blocked" | "created_at" | "suspended_until" | "block_reason"
 > & { email: string };
+
+export type AdminLogRow = { id: number; created_at: string; admin_id: string | null; action: string; target: string | null; details: string | null };
 
 export type Database = {
   __InternalSupabase: { PostgrestVersion: "17.1" };
@@ -232,6 +236,7 @@ export type Database = {
         ]
       >;
       announcements: Table<AnnouncementRow, "title">;
+      admin_log: Table<AdminLogRow, "action">;
       user_devices: Table<UserDeviceRow, "user_id" | "device_key">;
       profiles: Table<ProfileRow, "id">;
       plans: Table<PlanRow, "id" | "name" | "days" | "price_cents">;
@@ -290,6 +295,10 @@ export type Database = {
       touch_watch: { Args: { p_title_id: string; p_episode_id?: string | null }; Returns: undefined };
       end_watch: { Args: { p_title_id: string; p_episode_id?: string | null }; Returns: undefined };
       admin_set_blocked: { Args: { p_user_id: string; p_blocked: boolean }; Returns: undefined };
+      top_titles_week: { Args: { p_limit?: number }; Returns: Array<{ title_id: string; viewers: number }> };
+      admin_suspend_user: { Args: { p_user_id: string; p_days: number; p_reason?: string | null }; Returns: string };
+      my_suspension: { Args: Record<string, never>; Returns: { suspended: boolean; until?: string | null; reason?: string | null } };
+      admin_log_add: { Args: { p_action: string; p_target?: string | null; p_details?: string | null }; Returns: undefined };
       admin_adjust_premium: { Args: { p_user_id: string; p_days: number }; Returns: string | null };
     };
     Enums: { [_ in never]: never };

@@ -104,13 +104,21 @@ export default async function WatchPage(props: PageProps<"/assistir/[slug]">) {
 
     if (adError) {
       const suspended = adError.code === "42501";
+      let suspensionText = "Sua conta está suspensa. Fale com o suporte para saber mais.";
+      if (suspended) {
+        const { data: sus } = await sb.rpc("my_suspension");
+        if (sus?.suspended) {
+          const until = sus.until ? ` até ${new Date(sus.until).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })}` : "";
+          suspensionText = `Sua conta está suspensa${until}.${sus.reason ? ` Motivo: ${sus.reason}.` : ""} Fale com o suporte para saber mais.`;
+        }
+      }
       return (
         <Notice
           icon={<Ban size={44} />}
           title={suspended ? "Conta suspensa" : "Não foi possível abrir"}
           text={
             suspended
-              ? "Sua conta está suspensa. Fale com o suporte para saber mais."
+              ? suspensionText
               : "Tivemos um problema ao preparar este conteúdo. Tente de novo em instantes."
           }
           backHref={backHref}
