@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { first } from "@/components/CatalogView";
 import { BulkEpisodeUpload } from "@/components/admin/BulkEpisodeUpload";
+import { SyncTmdbButton } from "@/components/admin/SyncTmdbButton";
 import { EpisodeVideoFields } from "@/components/admin/EpisodeVideoFields";
 import { bunnyEnabled } from "@/lib/bunny";
 import { ConfirmButton } from "@/components/admin/ConfirmButton";
@@ -11,6 +12,8 @@ import { Card, Field, Flash, PageHeader, btnDanger, btnGhost, btnGold, inputCls 
 import { deleteEpisode, deleteSeason, saveEpisode, saveSeason } from "@/app/admin/actions";
 
 export const metadata: Metadata = { title: "Episódios" };
+
+export const maxDuration = 60;
 
 export default async function EpisodesPage({ params, searchParams }: PageProps<"/admin/titulos/[id]/episodios">) {
   const { id } = await params;
@@ -51,6 +54,7 @@ export default async function EpisodesPage({ params, searchParams }: PageProps<"
         }
       />
       <Flash ok={first(sp.ok)} error={first(sp.erro)} />
+      {process.env.TMDB_ACCESS_TOKEN && <SyncTmdbButton titleId={id} />}
 
       <Card className="mb-6">
         <form action={saveSeason} className="flex flex-wrap items-end gap-3">

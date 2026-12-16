@@ -347,6 +347,77 @@ export async function createEpisodesForUpload(
   return { ok: true, ids: rows.map((r) => byNumber.get(r.episode_number) as string) };
 }
 
+/**
+ * Completa uma série com o que falta do TMDB: cria as temporadas e os episódios que ainda não existem.
+ * Nunca altera nem apaga o que já foi criado (nomes, vídeos, etc.).
+ */
+export async function syncSeriesFromTmdb(
+  titleId: string,
+): Promise<{ ok: true; seasonsAdded: number; episodesAdded: number; matched?: string } | { ok: false; error: string }> {
+  await requireAdmin();
+  const token = process.env.TMDB_ACCESS_TOKEN;
+  if (!token) return { ok: false, error: "A integração com o TMDB ainda não foi configurada." };
+  if (!UUID.test(titleId)) return { ok: false, error: "Série inválida." };
+  const supabase = await createServerSupabase();
+  const { data: t } = await supabase.from("titles").select("id, title, kind, tmdb_id, release_year").eq("id", titleId).maybeSingle();
+  if (!t || t.kind !== "series") return { ok: false, error: "Série não encontrada." };
+
+  try {
+    let tmdbId = t.tmdb_id;
+    let matched: string | undefined;
+    if (!tmdbId) {
+      tmdbId = await findBestId(token, "series", t.title, t.release_year);
+      if (!tmdbId) return { ok: false, error: "Não encontrei essa série no TMDB. Confira o nome do título." };
+      const d = await getDetails(token, "series", tmdbId);
+      matched = `${d.title}${d.release_year ? ` (${d.release_year})` : ""}`;
+      await supabase.from("titles").update({ tmdb_id: tmdbId }).eq("id", titleId);
+    }
+
+    const remote = await getSeriesSeasons(token, tmdbId);
+    const { data: have } = await supabase.from("seasons").select("id, season_number").eq("title_id", titleId);
+    const seasonByNumber = new Map((have ?? []).map((x) => [x.season_number, x.id]));
+    let seasonsAdded = 0;
+    let episodesAdded = 0;
+
+    for (const se of remote) {
+      let seasonId = seasonByNumber.get(se.season_number);
+      if (!seasonId) {
+        const { data: row, error } = await supabase
+          .from("seasons")
+          .insert({ title_id: titleId, season_number: se.season_number, name: se.name })
+          .select("id")
+          .single();
+        if (error || !row) continue;
+        seasonId = row.id;
+        seasonsAdded++;
+      }
+      const { data: haveEps } = await supabase.from("episodes").select("episode_number").eq("season_id", seasonId);
+      const existing = new Set((haveEps ?? []).map((e) => e.episode_number));
+      const missing = se.episodes.filter((e) => !existing.has(e.episode_number));
+      if (missing.length === 0) continue;
+      const { error } = await supabase.from("episodes").insert(
+        missing.map((e) => ({
+          season_id: seasonId,
+          episode_number: e.episode_number,
+          name: e.name,
+          synopsis: e.synopsis,
+          duration_minutes: e.duration_minutes,
+          still_path: e.still,
+        })),
+      );
+      if (!error) episodesAdded += missing.length;
+    }
+
+    if (seasonsAdded + episodesAdded > 0) {
+      refreshCatalog();
+      await logAdmin(supabase, "Série completada com o TMDB", t.title, `${seasonsAdded} temporada(s), ${episodesAdded} episódio(s)`);
+    }
+    return { ok: true, seasonsAdded, episodesAdded, matched };
+  } catch {
+    return { ok: false, error: "Não foi possível falar com o TMDB agora. Tente de novo em instantes." };
+  }
+}
+
 export async function deleteEpisode(formData: FormData) {
   await requireAdmin();
   const supabase = await createServerSupabase();
