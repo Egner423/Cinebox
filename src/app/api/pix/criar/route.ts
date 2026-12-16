@@ -70,7 +70,8 @@ export async function POST(req: Request) {
       qrBase64: qr.qr_code_base64 ?? "",
       expiresAt: pay.date_of_expiration ?? expiresAt.toISOString(),
     });
-  } catch {
+  } catch (e) {
+    console.error("[pix/criar]", e instanceof Error ? e.message : JSON.stringify(e));
     return json({ error: "Não foi possível gerar o Pix agora. Tente de novo em instantes." }, 502);
   }
 }

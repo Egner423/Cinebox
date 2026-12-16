@@ -35,7 +35,12 @@ async function mp<T>(path: string, init: RequestInit = {}): Promise<T> {
     cache: "no-store",
     signal: AbortSignal.timeout(12000),
   });
-  if (!res.ok) throw new Error(`Mercado Pago ${res.status}`);
+  if (!res.ok) {
+    // Detalhe só no log do servidor (nunca mostrado ao usuário); não contém chaves.
+    const detail = (await res.text().catch(() => "")).slice(0, 500);
+    console.error(`[mercadopago] ${init.method ?? "GET"} ${path} -> ${res.status} ${detail}`);
+    throw new Error(`Mercado Pago ${res.status}`);
+  }
   return (await res.json()) as T;
 }
 
