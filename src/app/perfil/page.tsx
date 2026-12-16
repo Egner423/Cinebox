@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Crown, History, Shield } from "lucide-react";
+import { AppVersion } from "@/components/AppVersion";
 import { SignOutButton } from "@/components/SignOutButton";
 import { NewTitleNotifications } from "@/components/NewTitleNotifications";
 import { clearHistory, updateDisplayName } from "@/app/actions";
@@ -153,6 +154,7 @@ export default async function ProfilePage(props: PageProps<"/perfil">) {
           Apagar todo o meu histórico de reprodução
         </button>
       </form>
+      <AppVersion />
     </main>
   );
 }
