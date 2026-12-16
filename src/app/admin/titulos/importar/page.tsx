@@ -5,6 +5,9 @@ import { PageHeader, btnGhost } from "@/components/admin/ui";
 
 export const metadata: Metadata = { title: "Importar títulos" };
 
+// Séries com muitas temporadas fazem várias consultas ao TMDB.
+export const maxDuration = 60;
+
 export default function ImportPage() {
   const enabled = !!process.env.TMDB_ACCESS_TOKEN;
   return (

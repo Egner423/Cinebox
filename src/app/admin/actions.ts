@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { requireAdmin } from "@/lib/auth";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { slugify } from "@/lib/utils";
-import { findBestId, getDetails, parseLine, type TmdbKind } from "@/lib/tmdb";
+import { findBestId, getDetails, getSeriesSeasons, parseLine, type TmdbKind } from "@/lib/tmdb";
 
 /**
  * Toda ação passa por requireAdmin() e usa a sessão do próprio admin.
@@ -640,9 +640,12 @@ export type BulkItem = {
   status: "importado" | "ja_existe" | "nao_encontrado" | "erro";
   title?: string;
   id?: string;
+  seasons?: number;
+  episodes?: number;
 };
 
 const BULK_MAX = 20;
+const BULK_MAX_SERIES = 5;
 
 /** Cria rascunhos (não publicados) a partir de uma lista de nomes. O vídeo é adicionado depois, em cada título. */
 export async function bulkImportTitles(kind: TmdbKind, text: string): Promise<{ ok: true; items: BulkItem[] } | { ok: false; error: string }> {
@@ -662,7 +665,8 @@ export async function bulkImportTitles(kind: TmdbKind, text: string): Promise<{ 
       return true;
     });
   if (lines.length === 0) return { ok: false, error: "Escreva pelo menos um nome (um por linha)." };
-  if (lines.length > BULK_MAX) return { ok: false, error: `Envie no máximo ${BULK_MAX} nomes por vez.` };
+  const max = kind === "series" ? BULK_MAX_SERIES : BULK_MAX;
+  if (lines.length > max) return { ok: false, error: `Envie no máximo ${max} ${kind === "series" ? "séries" : "nomes"} por vez.` };
 
   const supabase = await createServerSupabase();
   const { data: cats } = await supabase.from("categories").select("id, name");
@@ -726,7 +730,36 @@ export async function bulkImportTitles(kind: TmdbKind, text: string): Promise<{ 
         .filter((c) => d.genres.some((g) => g.toLowerCase() === c.name.toLowerCase()))
         .map((c) => ({ title_id: id, category_id: c.id }));
       if (genreIds.length > 0) await supabase.from("title_categories").insert(genreIds);
-      items.push({ line, status: "importado", title: d.title, id });
+      let seasonCount = 0;
+      let episodeCount = 0;
+      if (kind === "series") {
+        try {
+          const seasons = await getSeriesSeasons(token, tmdbId);
+          for (const se of seasons) {
+            const { data: sRow, error: sErr } = await supabase
+              .from("seasons")
+              .insert({ title_id: id, season_number: se.season_number, name: se.name })
+              .select("id")
+              .single();
+            if (sErr || !sRow) continue;
+            seasonCount++;
+            const { error: eErr } = await supabase.from("episodes").insert(
+              se.episodes.map((e) => ({
+                season_id: sRow.id,
+                episode_number: e.episode_number,
+                name: e.name,
+                synopsis: e.synopsis,
+                duration_minutes: e.duration_minutes,
+                still_path: e.still,
+              })),
+            );
+            if (!eErr) episodeCount += se.episodes.length;
+          }
+        } catch {
+          /* a série fica criada; as temporadas podem ser adicionadas depois */
+        }
+      }
+      items.push({ line, status: "importado", title: d.title, id, seasons: seasonCount, episodes: episodeCount });
     } catch {
       items.push({ line, status: "erro" });
     }

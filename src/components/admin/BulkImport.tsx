@@ -62,8 +62,10 @@ export function BulkImport() {
           className={inputCls + " font-mono"}
         />
         <p className="text-xs text-zinc-500">
-          Até 20 por vez. Para filmes com o mesmo nome, coloque o ano entre parênteses. Tudo entra como <strong>rascunho</strong>, sem vídeo e sem aparecer
-          para os usuários.
+          {kind === "series"
+            ? "Até 5 séries por vez. O app cria a série, todas as temporadas e todos os episódios já lançados (com nome, sinopse e imagem). "
+            : "Até 20 por vez. "}
+          Para nomes repetidos, coloque o ano entre parênteses. Tudo entra como <strong>rascunho</strong>, sem vídeo e sem aparecer para os usuários.
         </p>
         {error && (
           <p role="alert" className="rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-sm text-red-300">
@@ -73,7 +75,7 @@ export function BulkImport() {
         <button type="submit" disabled={pending || count === 0} className={btnGold + " disabled:opacity-60"}>
           {pending ? (
             <span className="flex items-center gap-2">
-              <Loader2 size={16} className="animate-spin" /> Importando…
+              <Loader2 size={16} className="animate-spin" /> {kind === "series" ? "Importando séries e episódios… pode levar um pouco" : "Importando…"}
             </span>
           ) : (
             `Importar${count ? ` ${count} título(s)` : ""}`
@@ -90,7 +92,11 @@ export function BulkImport() {
                 {i.title && i.title !== i.line && <p className="truncate text-xs text-zinc-500">Você digitou: {i.line}</p>}
               </div>
               <div className="flex shrink-0 items-center gap-3">
-                <span className={`text-xs ${STATUS[i.status].cls}`}>{STATUS[i.status].label}</span>
+                <span className={`text-xs ${STATUS[i.status].cls}`}>
+                  {STATUS[i.status].label}
+                  {i.status === "importado" && i.seasons !== undefined && i.seasons > 0 && ` · ${i.seasons} temp. · ${i.episodes} ep.`}
+                  {i.status === "importado" && i.seasons === 0 && kind === "series" && " · sem episódios lançados"}
+                </span>
                 {i.id && (
                   <Link href={`/admin/titulos/${i.id}`} className="text-xs text-gold-400 hover:underline">
                     Abrir

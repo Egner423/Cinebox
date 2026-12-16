@@ -59,3 +59,38 @@ export async function getDetails(token: string, kind: TmdbKind, id: number): Pro
     genres: Array.isArray(d.genres) ? (d.genres as Array<{ name: string }>).map((g) => g.name) : [],
   };
 }
+
+export type TmdbSeason = {
+  season_number: number;
+  name: string | null;
+  episodes: { episode_number: number; name: string; synopsis: string | null; duration_minutes: number | null; still: string | null }[];
+};
+
+/** Temporadas e episódios já lançados de uma série (sem a temporada 0, "Especiais"). */
+export async function getSeriesSeasons(token: string, id: number): Promise<TmdbSeason[]> {
+  const show = await tmdbGet<{ seasons?: Array<{ season_number: number }> }>(`/tv/${id}?language=pt-BR`, token);
+  const numbers = (show.seasons ?? []).map((x) => x.season_number).filter((n) => Number.isInteger(n) && n >= 1);
+  const today = new Date().toISOString().slice(0, 10);
+  const out = await Promise.all(
+    numbers.map(async (n) => {
+      const d = await tmdbGet<{ name?: string; episodes?: Array<Record<string, unknown>> }>(`/tv/${id}/season/${n}?language=pt-BR`, token);
+      const seen = new Set<number>();
+      const episodes = (d.episodes ?? [])
+        .filter((e) => typeof e.air_date === "string" && e.air_date && e.air_date <= today)
+        .map((e) => {
+          const num = Number(e.episode_number);
+          return {
+            episode_number: num,
+            name: String(e.name ?? "").trim().slice(0, 200) || `Episódio ${num}`,
+            synopsis: String(e.overview ?? "").trim().slice(0, 5000) || null,
+            duration_minutes: Number(e.runtime) > 0 ? Math.round(Number(e.runtime)) : null,
+            still: (e.still_path as string | null) ?? null,
+          };
+        })
+        .filter((e) => Number.isInteger(e.episode_number) && e.episode_number >= 1 && e.episode_number < 10000 && !seen.has(e.episode_number) && seen.add(e.episode_number))
+        .sort((a, b) => a.episode_number - b.episode_number);
+      return { season_number: n, name: d.name?.trim() ? d.name.trim().slice(0, 100) : null, episodes } satisfies TmdbSeason;
+    }),
+  );
+  return out.filter((x) => x.episodes.length > 0).sort((a, b) => a.season_number - b.season_number);
+}
