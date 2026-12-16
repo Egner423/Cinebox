@@ -425,10 +425,12 @@ export function Player(props: PlayerProps) {
         skip(-10);
         break;
       case "ArrowUp":
+        if (isTvMode()) break; // na TV, cima/baixo navegam entre os botões; o volume é o da própria TV
         e.preventDefault();
         v.volume = Math.min(1, v.volume + 0.1);
         break;
       case "ArrowDown":
+        if (isTvMode()) break;
         e.preventDefault();
         v.volume = Math.max(0, v.volume - 0.1);
         break;

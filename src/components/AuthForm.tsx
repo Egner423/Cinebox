@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { Loader2, MailCheck } from "lucide-react";
 import { getBrowserClient } from "@/lib/supabase/browser";
 
@@ -22,7 +21,6 @@ const inputCls =
   "w-full rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-base outline-none transition placeholder:text-zinc-600 focus:border-gold-500/70 focus:bg-white/10";
 
 export function AuthForm({ mode, next }: { mode: "login" | "signup"; next: string }) {
-  const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [sentTo, setSentTo] = useState<string | null>(null);
@@ -48,8 +46,8 @@ export function AuthForm({ mode, next }: { mode: "login" | "signup"; next: strin
       if (mode === "login") {
         const { error: err } = await sb.auth.signInWithPassword({ email, password });
         if (err) throw err;
-        router.replace(next);
-        router.refresh();
+        // Carrega a página do zero: evita a tela vazia que ficava depois do login.
+        window.location.assign(next);
         return;
       }
 
@@ -65,8 +63,7 @@ export function AuthForm({ mode, next }: { mode: "login" | "signup"; next: strin
       if (data.user && data.user.identities?.length === 0) {
         setError("Este e-mail já está cadastrado. Tente entrar.");
       } else if (data.session) {
-        router.replace(next);
-        router.refresh();
+        window.location.assign(next);
       } else {
         setSentTo(email);
       }
