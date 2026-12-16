@@ -6,8 +6,8 @@ import { CheckCircle2, ChevronDown, ChevronUp, Clock, Loader2, RotateCw, UploadC
 import type { Upload as TusUpload } from "tus-js-client";
 import { attachBunnyVideo, createBunnyUpload, getBunnyStatus, type BunnyUploadTicket } from "@/app/admin/bunny-actions";
 
-type Phase = "queued" | "preparing" | "uploading" | "processing" | "done" | "error" | "interrupted";
-type Job = {
+export type Phase = "queued" | "preparing" | "uploading" | "processing" | "done" | "error" | "interrupted";
+export type Job = {
   id: string;
   label: string;
   target: { kind: "movie" | "episode"; id: string };
@@ -23,8 +23,9 @@ type Job = {
 };
 
 type Ctx = {
-  enqueue: (file: File, label: string, target: Job["target"], href: string) => void;
+  enqueue: (file: File, label: string, target: Job["target"], href: string) => string;
   active: number;
+  jobs: Job[];
 };
 const QueueCtx = createContext<Ctx | null>(null);
 const STORE = "cinebox:envios-v1";
@@ -161,6 +162,7 @@ export function UploadQueueProvider({ children }: { children: React.ReactNode })
     files.current.set(job.id, file);
     setJobs((l) => [...l, job]);
     setOpen(true);
+    return job.id;
   }, []);
 
   // Um envio por vez: quando nenhum está rodando, começa o próximo da fila.
@@ -241,7 +243,7 @@ export function UploadQueueProvider({ children }: { children: React.ReactNode })
     patch(j.id, { phase: "queued", error: undefined });
   }
 
-  const value = useMemo(() => ({ enqueue, active: sending }), [enqueue, sending]);
+  const value = useMemo(() => ({ enqueue, active: sending, jobs }), [enqueue, sending, jobs]);
 
   return (
     <QueueCtx.Provider value={value}>

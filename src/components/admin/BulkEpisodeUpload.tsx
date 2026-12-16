@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { X } from "lucide-react";
+import { CheckCircle2, Clock, Loader2, X } from "lucide-react";
 import { createEpisodesForUpload } from "@/app/admin/actions";
 import { useUploadQueue } from "@/components/admin/UploadQueue";
 import { inputCls } from "@/components/admin/ui";
@@ -33,6 +33,7 @@ export function BulkEpisodeUpload({
   const input = useRef<HTMLInputElement>(null);
   const [rows, setRows] = useState<Row[]>([]);
   const [busy, setBusy] = useState(false);
+  const [mine, setMine] = useState<string[]>([]);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
   function pick(list: FileList | null) {
@@ -66,9 +67,10 @@ export function BulkEpisodeUpload({
       setMsg({ ok: false, text: res.error });
       return;
     }
-    rows.forEach((r, i) => {
-      queue.enqueue(r.file, `T${seasonNumber} E${r.number} · ${r.name}`, { kind: "episode", id: res.ids[i] }, `/admin/titulos/${titleId}/episodios`);
-    });
+    const ids = rows.map((r, i) =>
+      queue.enqueue(r.file, `T${seasonNumber} E${r.number} · ${r.name}`, { kind: "episode", id: res.ids[i] }, `/admin/titulos/${titleId}/episodios`),
+    );
+    setMine(ids);
     setMsg({ ok: true, text: `${rows.length} episódio(s) criado(s). Os vídeos estão sendo enviados em segundo plano: acompanhe no painel de envios.` });
     setRows([]);
     setBusy(false);
@@ -130,6 +132,50 @@ export function BulkEpisodeUpload({
               {busy ? "Criando…" : `Criar ${rows.length} episódio(s) e enviar`}
             </button>
           </>
+        )}
+        {mine.length > 0 && (
+          <ul className="space-y-2" aria-label="Andamento dos envios desta temporada">
+            {queue.jobs
+              .filter((j) => mine.includes(j.id))
+              .map((j) => (
+                <li key={j.id} className="rounded-xl border border-white/10 bg-ink-800 p-2 text-xs">
+                  <p className="truncate font-medium text-zinc-100">{j.label}</p>
+                  {j.phase === "queued" && (
+                    <p className="mt-1 flex items-center gap-1.5 text-zinc-400">
+                      <Clock size={12} /> Na fila
+                    </p>
+                  )}
+                  {j.phase === "preparing" && (
+                    <p className="mt-1 flex items-center gap-1.5 text-zinc-400">
+                      <Loader2 size={12} className="animate-spin" /> Preparando…
+                    </p>
+                  )}
+                  {j.phase === "uploading" && (
+                    <>
+                      <p className="mt-1 text-zinc-400">Enviando… {j.pct}%</p>
+                      <div className="mt-1 h-2 overflow-hidden rounded-full bg-white/10">
+                        <div className="h-full bg-gradient-to-r from-gold-300 to-gold-600 transition-all" style={{ width: `${j.pct}%` }} />
+                      </div>
+                    </>
+                  )}
+                  {j.phase === "processing" && (
+                    <p className="mt-1 flex items-center gap-1.5 text-zinc-300">
+                      <Loader2 size={12} className="animate-spin" /> Enviado. A Bunny está preparando ({j.encode}%).
+                    </p>
+                  )}
+                  {j.phase === "done" && (
+                    <p className="mt-1 flex items-center gap-1.5 text-emerald-400">
+                      <CheckCircle2 size={12} /> Pronto! Falta só publicar.
+                    </p>
+                  )}
+                  {(j.phase === "error" || j.phase === "interrupted") && (
+                    <p role="alert" className="mt-1 text-red-300">
+                      {j.error ?? "Envio interrompido. Use o painel de envios para continuar."}
+                    </p>
+                  )}
+                </li>
+              ))}
+          </ul>
         )}
         {msg && (
           <p role={msg.ok ? "status" : "alert"} className={`text-xs ${msg.ok ? "text-emerald-400" : "text-red-300"}`}>
