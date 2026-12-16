@@ -17,7 +17,7 @@ export async function POST(req: Request) {
   } catch {
     /* alguns avisos vêm só pela URL */
   }
-  if (!id || !/^\d{1,20}$/.test(id) || (type && type !== "payment")) {
+  if (!id || !/^[A-Za-z0-9]{1,40}$/.test(id) || (type && type !== "order" && type !== "payment")) {
     return NextResponse.json({ ok: true, ignored: true });
   }
   try {
