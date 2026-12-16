@@ -41,7 +41,8 @@ export async function POST(req: Request) {
   const raw = auth.user.email ?? "";
   // Só para o modo de teste do Mercado Pago (exige e-mail de comprador de teste). Em produção, não definir.
   const testEmail = (process.env.MERCADOPAGO_TEST_PAYER_EMAIL ?? "").trim();
-  const email = testEmail || /^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(raw) && !/\.local$/i.test(raw) ? raw : "cliente@cinebox.app";
+  const realEmail = /^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(raw) && !/\.local$/i.test(raw) ? raw : "cliente@cinebox.app";
+  const email = testEmail || realEmail;
   const site = (process.env.NEXT_PUBLIC_SITE_URL || new URL(req.url).origin).replace(/\/$/, "");
   const expiresAt = new Date(Date.now() + 30 * 60 * 1000);
 
