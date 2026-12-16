@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { first } from "@/components/CatalogView";
+import { BulkEpisodeUpload } from "@/components/admin/BulkEpisodeUpload";
 import { EpisodeVideoFields } from "@/components/admin/EpisodeVideoFields";
 import { bunnyEnabled } from "@/lib/bunny";
 import { ConfirmButton } from "@/components/admin/ConfirmButton";
@@ -112,6 +113,7 @@ export default async function EpisodesPage({ params, searchParams }: PageProps<"
               ))}
             </ul>
 
+            {bunnyEnabled() && <BulkEpisodeUpload titleId={id} seasonId={s.id} seasonNumber={s.season_number} nextEpisode={nextEp} />}
             <details className="mt-3 rounded-xl border border-dashed border-gold-500/30">
               <summary className="cursor-pointer px-3 py-2.5 text-sm text-gold-300">+ Adicionar episódio</summary>
               <div className="border-t border-white/10 p-3">

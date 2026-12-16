@@ -311,6 +311,42 @@ export async function saveEpisode(formData: FormData) {
   redirect(back + "?ok=" + encodeURIComponent("Episódio salvo."));
 }
 
+/**
+ * Cria vários episódios de uma vez (sem vídeo ainda) para o envio em segundo plano ligar o vídeo de cada um.
+ * Se algum número já existir na temporada, nada é criado.
+ */
+export async function createEpisodesForUpload(
+  titleId: string,
+  seasonId: string,
+  items: { number: number; name: string }[],
+): Promise<{ ok: true; ids: string[] } | { ok: false; error: string }> {
+  await requireAdmin();
+  if (!UUID.test(titleId) || !UUID.test(seasonId)) return { ok: false, error: "Dados inválidos." };
+  if (!Array.isArray(items) || items.length < 1 || items.length > 50) return { ok: false, error: "Escolha de 1 a 50 vídeos." };
+  const seen = new Set<number>();
+  const rows: { season_id: string; episode_number: number; name: string }[] = [];
+  for (const it of items) {
+    const number = Number(it.number);
+    const name = typeof it.name === "string" ? it.name.trim() : "";
+    if (!Number.isInteger(number) || number < 1 || number > 9999) return { ok: false, error: "Número de episódio inválido." };
+    if (!name || name.length > 200) return { ok: false, error: "Todo episódio precisa de um nome." };
+    if (seen.has(number)) return { ok: false, error: `O número ${number} está repetido.` };
+    seen.add(number);
+    rows.push({ season_id: seasonId, episode_number: number, name });
+  }
+  const supabase = await createServerSupabase();
+  const { data: season } = await supabase.from("seasons").select("id").eq("id", seasonId).eq("title_id", titleId).maybeSingle();
+  if (!season) return { ok: false, error: "Temporada não encontrada." };
+  const { data, error } = await supabase.from("episodes").insert(rows).select("id, episode_number");
+  if (error || !data) {
+    return { ok: false, error: error?.code === "23505" ? "Algum desses números já existe na temporada." : "Não foi possível criar os episódios." };
+  }
+  const byNumber = new Map(data.map((d) => [d.episode_number, d.id]));
+  refreshCatalog();
+  await logAdmin(supabase, "Criou episódios para envio", titleId, `${rows.length} episódio(s)`);
+  return { ok: true, ids: rows.map((r) => byNumber.get(r.episode_number) as string) };
+}
+
 export async function deleteEpisode(formData: FormData) {
   await requireAdmin();
   const supabase = await createServerSupabase();
