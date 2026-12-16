@@ -50,6 +50,7 @@ jobs:
 
       - name: Publicar o APK no site (link de download direto, usado na TV)
         run: |
+          mkdir -p public
           cp android/app/build/outputs/apk/debug/app-debug.apk public/CINEBOX.apk
           git config user.name "github-actions"
           git config user.email "github-actions@users.noreply.github.com"
