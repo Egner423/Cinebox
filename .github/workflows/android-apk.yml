@@ -8,7 +8,7 @@ on:
       server_url:
         description: "Endereço https do site CINEBOX"
         required: true
-        default: "https://cinebox-egne1.vercel.app"
+        default: "https://cinebox-oficial.vercel.app"
 
 permissions:
   contents: write

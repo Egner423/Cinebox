@@ -31,7 +31,7 @@ export default function BaixarPage() {
             Na loja de apps da TV, instale o <b>Downloader</b> (gratuito).
           </li>
           <li>
-            Abra o Downloader e, na barra de endereço, digite: <b className="text-gold-300">cinebox-egne1.vercel.app/baixar</b> e toque em <b>Ir</b>.
+            Abra o Downloader e, na barra de endereço, digite: <b className="text-gold-300">cinebox-oficial.vercel.app/baixar</b> e toque em <b>Ir</b>.
           </li>
           <li>
             Na página, escolha <b>Baixar o app</b> e depois <b>Instalar</b>.
