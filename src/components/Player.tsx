@@ -25,6 +25,7 @@ import {
 import { getBrowserClient } from "@/lib/supabase/browser";
 import { supabaseKey, supabaseUrl } from "@/lib/env";
 import { cn, formatClock } from "@/lib/utils";
+import { isTvMode } from "@/lib/tv";
 import { enterCinemaMode, exitCinemaMode, hasNativeImmersive } from "@/lib/immersive";
 
 export type PlayerProps = {
@@ -390,7 +391,26 @@ export function Player(props: PlayerProps) {
   function onKeyDown(e: React.KeyboardEvent) {
     const v = videoRef.current;
     if (!v) return;
+    bump();
     switch (e.key) {
+      case "Enter": // botão central (OK) do controle remoto
+        if (e.target === e.currentTarget || e.target === v) {
+          e.preventDefault();
+          toggle();
+        }
+        break;
+      case "MediaPlayPause":
+      case "MediaPlay":
+      case "MediaPause":
+        e.preventDefault();
+        toggle();
+        break;
+      case "MediaFastForward":
+        skip(30);
+        break;
+      case "MediaRewind":
+        skip(-30);
+        break;
       case " ":
       case "k":
         e.preventDefault();
@@ -443,6 +463,11 @@ export function Player(props: PlayerProps) {
     const id = window.setTimeout(() => setUpNext((u) => (u === null ? null : u - 1)), 1000);
     return () => window.clearTimeout(id);
   }, [upNext, nextHref, router]);
+
+  // Na TV, o controle remoto precisa já estar "dentro" do player para o OK e as setas funcionarem.
+  useEffect(() => {
+    if (isTvMode()) containerRef.current?.focus();
+  }, []);
 
   const playedPct = duration > 0 ? (current / duration) * 100 : 0;
   const bufferedPct = duration > 0 ? (buffered / duration) * 100 : 0;

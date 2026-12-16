@@ -38,6 +38,7 @@ export function deviceName(): string {
           : /Linux/i.test(ua)
             ? "Linux"
             : "Aparelho";
+  if (document.documentElement.hasAttribute("data-tv")) return w.Capacitor?.isNativePlatform?.() ? "App CINEBOX · TV" : "Navegador · TV";
   if (w.Capacitor?.isNativePlatform?.()) return `App CINEBOX · ${so}`;
   const nav = /Edg\//.test(ua) ? "Edge" : /OPR\//.test(ua) ? "Opera" : /Chrome\//.test(ua) ? "Chrome" : /Firefox\//.test(ua) ? "Firefox" : /Safari\//.test(ua) ? "Safari" : "Navegador";
   return `${so} · ${nav}`;

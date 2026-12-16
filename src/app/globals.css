@@ -103,3 +103,69 @@ body {
     scroll-behavior: auto !important;
   }
 }
+
+/* ───────────── Modo TV (Android TV / Google TV / Fire TV): só vale com html[data-tv] ───────────── */
+html[data-tv] {
+  font-size: 125%;
+}
+html[data-tv] body {
+  -webkit-user-select: none;
+  user-select: none;
+}
+/* Navegação do celular some; o menu do topo sempre aparece (controle remoto navega por ele). */
+html[data-tv] nav[aria-label="Navegação principal"] {
+  display: none !important;
+}
+html[data-tv] header nav[aria-label="Principal"] {
+  display: flex !important;
+}
+html[data-tv] header form.hidden {
+  display: flex !important;
+}
+html[data-tv] header button[aria-label$="busca"] {
+  display: none !important;
+}
+html[data-tv] header > div {
+  padding-inline: 2.5vw;
+}
+/* Foco bem visível: é assim que se vê onde o controle está. */
+html[data-tv] a:focus,
+html[data-tv] button:focus,
+html[data-tv] input:focus,
+html[data-tv] select:focus,
+html[data-tv] textarea:focus,
+html[data-tv] summary:focus,
+html[data-tv] [tabindex]:focus {
+  outline: 3px solid #e8c266 !important;
+  outline-color: #e8c266 !important;
+  outline-offset: 3px;
+}
+html[data-tv] a.group:focus {
+  outline: none !important;
+}
+html[data-tv] a.group:focus > div:first-child {
+  transform: translateY(-6px) scale(1.07);
+  box-shadow:
+    0 0 0 3px #e8c266,
+    0 20px 44px -12px rgba(212, 169, 58, 0.65);
+  z-index: 5;
+}
+html[data-tv] ul.snap-x {
+  padding-block: 1.25rem;
+  scroll-padding-inline: 3vw;
+}
+html[data-tv] .player-root:focus {
+  outline: none;
+}
+html[data-tv] header nav a {
+  white-space: nowrap;
+}
+html[data-tv] header > div {
+  gap: 0.75rem;
+}
+html[data-tv] header form input {
+  width: 6rem;
+}
+html[data-tv] header form input:focus {
+  width: 10rem;
+}

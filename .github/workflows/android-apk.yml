@@ -47,3 +47,13 @@ jobs:
           cp android/app/build/outputs/apk/debug/app-debug.apk CINEBOX.apk
           TAG="apk-${{ github.run_number }}"
           gh release create "$TAG" CINEBOX.apk --title "CINEBOX APK $TAG" --notes "APK de instalação do CINEBOX (assinado com chave de depuração). Apontando para ${{ inputs.server_url }}"
+
+      - name: Publicar o APK no site (link de download direto, usado na TV)
+        run: |
+          cp android/app/build/outputs/apk/debug/app-debug.apk public/CINEBOX.apk
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add public/CINEBOX.apk
+          git commit -m "APK CINEBOX atualizado (build ${{ github.run_number }})" || exit 0
+          git pull --rebase origin "${{ github.ref_name }}"
+          git push origin "HEAD:${{ github.ref_name }}"
