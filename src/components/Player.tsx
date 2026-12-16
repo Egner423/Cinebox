@@ -25,7 +25,7 @@ import {
 import { getBrowserClient } from "@/lib/supabase/browser";
 import { supabaseKey, supabaseUrl } from "@/lib/env";
 import { cn, formatClock } from "@/lib/utils";
-import { isTvMode } from "@/lib/tv";
+import { isTvMode, moveFocus } from "@/lib/tv";
 import { enterCinemaMode, exitCinemaMode, hasNativeImmersive } from "@/lib/immersive";
 
 export type PlayerProps = {
@@ -392,6 +392,27 @@ export function Player(props: PlayerProps) {
     const v = videoRef.current;
     if (!v) return;
     bump();
+
+    // TV: cima/baixo/esquerda/direita navegam entre os botões do player (a barra de tempo e o volume ficam com esquerda/direita).
+    if (isTvMode()) {
+      const dir = { ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right" }[e.key] as "up" | "down" | "left" | "right" | undefined;
+      if (dir) {
+        const t = e.target as HTMLElement;
+        const nothingFocused = t === e.currentTarget || t === v;
+        const horizontal = dir === "left" || dir === "right";
+        if (nothingFocused && !horizontal) {
+          e.preventDefault();
+          (e.currentTarget as HTMLElement).querySelector<HTMLElement>('input[aria-label="Posição do vídeo"]')?.focus();
+          return;
+        }
+        if (!nothingFocused) {
+          if (horizontal && t instanceof HTMLInputElement && t.type === "range") return; // a própria barra faz o avanço/volume
+          e.preventDefault();
+          moveFocus(e.currentTarget as HTMLElement, dir);
+          return;
+        }
+      }
+    }
     switch (e.key) {
       case "Enter": // botão central (OK) do controle remoto
         if (e.target === e.currentTarget || e.target === v) {
