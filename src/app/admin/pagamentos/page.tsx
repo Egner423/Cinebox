@@ -39,7 +39,7 @@ export default async function PaymentsPage({ searchParams }: PageProps<"/admin/p
     : { data: [] };
   const names = new Map((users ?? []).map((u) => [u.id, u.display_name || u.username || "Usuário"]));
   const { data: signed } = rows.length
-    ? await sb.storage.from("receipts").createSignedUrls(rows.map((r) => r.receipt_path), 600)
+    ? await sb.storage.from("receipts").createSignedUrls(rows.map((r) => r.receipt_path).filter((x) => !x.startsWith("mercadopago:")), 600)
     : { data: [] };
   const receipt = new Map((signed ?? []).map((s) => [s.path, s.signedUrl]));
 
@@ -80,7 +80,9 @@ export default async function PaymentsPage({ searchParams }: PageProps<"/admin/p
                 </p>
                 {p.user_note && <p className="mt-2 rounded-lg bg-white/5 p-2 text-sm text-zinc-300">“{p.user_note}”</p>}
                 {p.reject_reason && <p className="mt-2 text-sm text-red-300">Motivo da recusa: {p.reject_reason}</p>}
-                {url ? (
+                {p.receipt_path.startsWith("mercadopago:") ? (
+                  <p className="mt-2 text-xs text-emerald-300">Pix automático (Mercado Pago), confirmado pelo sistema.</p>
+                ) : url ? (
                   <a href={url} target="_blank" rel="noopener noreferrer" className={btnGhost + " mt-3"}>
                     Ver comprovante
                   </a>

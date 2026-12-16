@@ -225,6 +225,22 @@ export type EarningsData = {
   by_plan: Array<{ plan: string; days: number; cents: number; count: number }>;
 };
 
+export type PixChargeRow = {
+  id: string;
+  user_id: string;
+  plan_id: string;
+  plan_days: number;
+  amount_cents: number;
+  status: "pending" | "paid" | "expired";
+  mp_payment_id: string | null;
+  qr_code: string | null;
+  qr_code_base64: string | null;
+  expires_at: string | null;
+  created_at: string;
+  paid_at: string | null;
+  payment_id: string | null;
+};
+
 export type AdminLogRow = { id: number; created_at: string; admin_id: string | null; action: string; target: string | null; details: string | null };
 
 export type Database = {
@@ -261,6 +277,7 @@ export type Database = {
       >;
       announcements: Table<AnnouncementRow, "title">;
       admin_log: Table<AdminLogRow, "action">;
+      pix_charges: Table<PixChargeRow, "user_id" | "plan_id" | "plan_days" | "amount_cents">;
       user_devices: Table<UserDeviceRow, "user_id" | "device_key">;
       profiles: Table<ProfileRow, "id">;
       plans: Table<PlanRow, "id" | "name" | "days" | "price_cents">;
@@ -334,6 +351,15 @@ export type Database = {
       admin_resolve_video_reports: { Args: { p_title_id: string; p_episode_id?: string | null }; Returns: number };
       admin_problem_summary: { Args: Record<string, never>; Returns: { videos: number; critical: number } };
       admin_earnings: { Args: Record<string, never>; Returns: EarningsData };
+      start_pix_charge: { Args: { p_plan_id: string }; Returns: { id: string; amount_cents: number; plan_days: number } };
+      attach_pix_charge: {
+        Args: { p_charge_id: string; p_mp_payment_id: string; p_qr_code: string; p_qr_base64: string; p_expires_at: string };
+        Returns: undefined;
+      };
+      confirm_pix_charge: {
+        Args: { p_charge_id: string; p_mp_payment_id: string; p_amount_cents: number; p_secret: string };
+        Returns: { ok: boolean; already?: boolean; reason?: string; premium_until?: string };
+      };
       admin_adjust_premium: { Args: { p_user_id: string; p_days: number }; Returns: string | null };
     };
     Enums: { [_ in never]: never };

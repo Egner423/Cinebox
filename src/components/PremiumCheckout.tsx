@@ -7,6 +7,7 @@ import { getBrowserClient } from "@/lib/supabase/browser";
 import { formatBRL } from "@/lib/premium";
 import { cn } from "@/lib/utils";
 import { CopyPixButton } from "@/components/CopyPixButton";
+import { PixAutoPay } from "@/components/PixAutoPay";
 
 export type PlanOption = { id: string; name: string; days: number; price_cents: number };
 
@@ -31,12 +32,14 @@ export function PremiumCheckout({
   instructions,
   pixKey,
   isPremium,
+  autoPix = false,
 }: {
   userId: string;
   plans: PlanOption[];
   instructions: string;
   pixKey: string;
   isPremium: boolean;
+  autoPix?: boolean;
 }) {
   const router = useRouter();
   const [planId, setPlanId] = useState<string | null>(null);
@@ -150,6 +153,15 @@ export function PremiumCheckout({
             </p>
           </div>
 
+          {autoPix && <PixAutoPay key={plan.id} planId={plan.id} />}
+
+          <details open={!autoPix} className="group">
+            {autoPix && (
+              <summary className="cursor-pointer select-none text-center text-sm text-zinc-400 hover:text-gold-300">
+                Prefere pagar para a chave Pix e enviar o comprovante?
+              </summary>
+            )}
+            <div className="mt-5 space-y-5">
           <div className="rounded-xl border border-white/10 bg-black/40 p-4">
             <p className="mb-3 text-sm text-zinc-400">
               Pague <strong className="text-gold-300">{formatBRL(plan.price_cents)}</strong> via Pix para a chave abaixo:
@@ -210,6 +222,8 @@ export function PremiumCheckout({
           <p className="text-center text-xs text-zinc-500">
             O Premium só é liberado após a administração confirmar o recebimento. Enviar o comprovante não ativa o plano.
           </p>
+            </div>
+          </details>
         </div>
       )}
     </div>

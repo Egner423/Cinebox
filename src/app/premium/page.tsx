@@ -3,6 +3,7 @@ import { Ban, Check, Crown } from "lucide-react";
 import { PremiumCheckout } from "@/components/PremiumCheckout";
 import { getProfile, requireUser } from "@/lib/auth";
 import { createServerSupabase } from "@/lib/supabase/server";
+import { pixAutoEnabled } from "@/lib/mercadopago";
 import {
   PAYMENT_STATUS,
   daysLeft,
@@ -24,7 +25,7 @@ export default async function PremiumPage() {
     sb.from("app_settings").select("key, value").in("key", ["payment_instructions", "pix_key"]),
     sb
       .from("payments")
-      .select("id, plan_id, amount_cents, status, created_at, reviewed_at, reject_reason, plan_days")
+      .select("id, plan_id, amount_cents, status, created_at, reviewed_at, reject_reason, plan_days, receipt_path")
       .eq("user_id", user.id)
       .order("created_at", { ascending: false })
       .limit(30),
@@ -72,6 +73,7 @@ export default async function PremiumPage() {
               instructions={setting?.find((r) => r.key === "payment_instructions")?.value ?? ""}
               pixKey={setting?.find((r) => r.key === "pix_key")?.value ?? ""}
               isPremium={premium}
+              autoPix={pixAutoEnabled()}
             />
           </div>
         </>
@@ -101,7 +103,7 @@ export default async function PremiumPage() {
                         </p>
                       )}
                       {p.reject_reason && <p className="mt-1 text-xs text-red-300">Motivo: {p.reject_reason}</p>}
-                      <p className="mt-1 text-xs text-zinc-600">Comprovante enviado</p>
+                      <p className="mt-1 text-xs text-zinc-600">{p.receipt_path.startsWith("mercadopago:") ? "Pix automático" : "Comprovante enviado"}</p>
                     </div>
                     <span className={`shrink-0 rounded-full border px-2.5 py-0.5 text-xs font-semibold ${st.cls}`}>
                       {st.label}
