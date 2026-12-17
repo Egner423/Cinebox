@@ -46,6 +46,11 @@
         </provider>
     </application>
 
+    <!-- Permite saber se o Web Video Caster está instalado (Android 11+) -->
+    <queries>
+        <package android:name="com.instantbits.cast.webvideo" />
+    </queries>
+
     <!-- Funciona também em TV (sem tela de toque) -->
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
     <uses-feature android:name="android.software.leanback" android:required="false" />

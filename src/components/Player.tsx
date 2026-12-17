@@ -878,10 +878,13 @@ export function Player(props: PlayerProps) {
                       onClick={() => {
                         setMenu(null);
                         videoRef.current?.pause();
-                        void cast.openWvc().then((ok) => {
-                          if (!ok) {
+                        void cast.openWvc().then((r) => {
+                          if (!r.installed) {
                             setFlash("Instale o Web Video Caster e toque em transmitir de novo.");
                             window.setTimeout(() => setFlash(null), 5000);
+                          } else if (r.copied) {
+                            setFlash("Link copiado! No Web Video Caster, cole o link para transmitir.");
+                            window.setTimeout(() => setFlash(null), 6000);
                           }
                         });
                       }}

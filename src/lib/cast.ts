@@ -82,14 +82,14 @@ export function useCast(opts: { src: string; format: "mp4" | "hls"; title: strin
   const openWvc = useCallback(async () => {
     const o = optsRef.current;
     try {
-      const r = await call<{ installed: boolean }>("openWebVideoCaster", {
+      const r = await call<{ installed: boolean; copied?: boolean }>("openWebVideoCaster", {
         url: o.src,
         title: o.title,
         contentType: o.format === "hls" ? "application/x-mpegURL" : "video/mp4",
       });
-      return r.installed;
+      return r;
     } catch {
-      return false;
+      return { installed: false };
     }
   }, []);
 

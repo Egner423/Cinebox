@@ -60,29 +60,68 @@ public class CastPlugin extends Plugin {
             return;
         }
         final String pkg = "com.instantbits.cast.webvideo";
+        android.content.Context c = getContext();
+        android.content.pm.PackageManager pm = c.getPackageManager();
         JSObject o = new JSObject();
-        try {
-            android.content.Intent i = new android.content.Intent(android.content.Intent.ACTION_VIEW);
-            i.setDataAndType(android.net.Uri.parse(url), type);
+
+        // 1) Tenta entregar o vídeo direto ao app, de vários jeitos (o que ele aceitar).
+        java.util.List<android.content.Intent> tries = new java.util.ArrayList<>();
+        android.content.Intent a1 = new android.content.Intent(android.content.Intent.ACTION_VIEW);
+        a1.setDataAndType(android.net.Uri.parse(url), type);
+        tries.add(a1);
+        android.content.Intent a2 = new android.content.Intent(android.content.Intent.ACTION_VIEW);
+        a2.setDataAndType(android.net.Uri.parse(url), "video/*");
+        tries.add(a2);
+        android.content.Intent a3 = new android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url));
+        tries.add(a3);
+        android.content.Intent a4 = new android.content.Intent(android.content.Intent.ACTION_SEND);
+        a4.setType("text/plain");
+        a4.putExtra(android.content.Intent.EXTRA_TEXT, url);
+        tries.add(a4);
+        for (android.content.Intent i : tries) {
             i.setPackage(pkg);
             i.putExtra("title", title);
             i.putExtra(android.content.Intent.EXTRA_TITLE, title);
             i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
-            getContext().startActivity(i);
-            o.put("installed", true);
-        } catch (Exception e) {
-            o.put("installed", false);
             try {
-                android.content.Intent s = new android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("market://details?id=" + pkg));
-                s.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
-                getContext().startActivity(s);
-            } catch (Exception e2) {
-                try {
-                    android.content.Intent w = new android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://play.google.com/store/apps/details?id=" + pkg));
-                    w.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
-                    getContext().startActivity(w);
-                } catch (Exception ignored) {
+                if (i.resolveActivity(pm) != null) {
+                    c.startActivity(i);
+                    o.put("installed", true);
+                    call.resolve(o);
+                    return;
                 }
+            } catch (Exception ignored) {
+            }
+        }
+
+        // 2) App instalado mas não aceitou o link: copia o endereço e abre o app (é só colar lá).
+        android.content.Intent launch = pm.getLaunchIntentForPackage(pkg);
+        if (launch != null) {
+            try {
+                android.content.ClipboardManager cm = (android.content.ClipboardManager) c.getSystemService(android.content.Context.CLIPBOARD_SERVICE);
+                cm.setPrimaryClip(android.content.ClipData.newPlainText("CINEBOX", url));
+                launch.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+                c.startActivity(launch);
+                o.put("installed", true);
+                o.put("copied", true);
+                call.resolve(o);
+                return;
+            } catch (Exception ignored) {
+            }
+        }
+
+        // 3) Não está instalado: abre a loja.
+        o.put("installed", false);
+        try {
+            android.content.Intent st = new android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("market://details?id=" + pkg));
+            st.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+            c.startActivity(st);
+        } catch (Exception e2) {
+            try {
+                android.content.Intent w = new android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://play.google.com/store/apps/details?id=" + pkg));
+                w.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+                c.startActivity(w);
+            } catch (Exception ignored) {
             }
         }
         call.resolve(o);
