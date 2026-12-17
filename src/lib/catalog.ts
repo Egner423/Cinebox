@@ -282,3 +282,16 @@ export const getCollectionRows = unstable_cache(
   ["collection-rows"],
   cacheOpts,
 );
+
+/** Aviso de manutenção (faixa no topo). Fica em cache e é renovado quando o admin salva. */
+export const getMaintenance = unstable_cache(
+  async (): Promise<string | null> => {
+    const sb = createPublicSupabase();
+    const { data } = await sb.from("app_settings").select("key, value").in("key", ["maintenance_on", "maintenance_message"]);
+    const on = data?.find((r) => r.key === "maintenance_on")?.value === "true";
+    const msg = (data?.find((r) => r.key === "maintenance_message")?.value ?? "").trim();
+    return on && msg ? msg : null;
+  },
+  ["maintenance"],
+  cacheOpts,
+);

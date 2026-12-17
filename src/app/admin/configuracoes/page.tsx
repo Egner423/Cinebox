@@ -26,6 +26,15 @@ export default async function SettingsPage({ searchParams }: PageProps<"/admin/c
           </Field>
         </Card>
         <Card className="space-y-4">
+          <label className="flex items-center gap-3 text-sm">
+            <input type="checkbox" name="maintenance_on" defaultChecked={v("maintenance_on") === "true"} className="h-5 w-5 accent-amber-500" />
+            Mostrar aviso de manutenção no topo do app
+          </label>
+          <Field label="Texto do aviso" hint="Ex.: Hoje às 22h o app pode ficar fora do ar por alguns minutos.">
+            <input name="maintenance_message" defaultValue={v("maintenance_message")} maxLength={300} className={inputCls} />
+          </Field>
+        </Card>
+        <Card className="space-y-4">
           <Field
             label="Chave Pix"
             hint="Cadastre somente uma chave da qual você é o titular. É esta chave que o botão “Copiar chave Pix” copia. Só usuários logados a veem e só você pode alterá-la."

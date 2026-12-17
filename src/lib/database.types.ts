@@ -98,6 +98,7 @@ export type ProfileRow = {
   id: string;
   display_name: string | null;
   username: string | null;
+  avatar: string | null;
   premium_until: string | null;
   is_blocked: boolean;
   suspended_until: string | null;

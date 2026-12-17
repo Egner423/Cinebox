@@ -1,5 +1,6 @@
 "use server";
 
+import { parseAvatar } from "@/lib/avatars";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
@@ -17,6 +18,17 @@ export async function updateDisplayName(formData: FormData) {
 
   revalidatePath("/perfil");
   redirect("/perfil?salvo=nome");
+}
+
+export async function updateAvatar(formData: FormData) {
+  const user = await requireUser("/perfil");
+  const parsed = parseAvatar(String(formData.get("avatar") ?? ""));
+  if (!parsed) redirect("/perfil?erro=salvar");
+  const sb = await createServerSupabase();
+  const { error } = await sb.from("profiles").update({ avatar: `${parsed.icon}-${parsed.color}` }).eq("id", user.id);
+  if (error) redirect("/perfil?erro=salvar");
+  revalidatePath("/perfil");
+  redirect("/perfil?salvo=avatar");
 }
 
 export async function removeFromHistory(formData: FormData) {

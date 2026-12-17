@@ -1,6 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Crown, History, Shield, Tv } from "lucide-react";
+import { Avatar } from "@/components/Avatar";
+import { AvatarPicker } from "@/components/AvatarPicker";
+import { SignOutEverywhere } from "@/components/SignOutEverywhere";
 import { AppVersion } from "@/components/AppVersion";
 import { SignOutButton } from "@/components/SignOutButton";
 import { NewTitleNotifications } from "@/components/NewTitleNotifications";
@@ -23,6 +26,8 @@ export default async function ProfilePage(props: PageProps<"/perfil">) {
   const flash =
     first(sp.salvo) === "nome"
       ? "Nome atualizado."
+    : first(sp.salvo) === "avatar"
+      ? "Avatar atualizado."
       : first(sp.salvo) === "historico"
         ? "Histórico apagado."
         : first(sp.erro) === "nome"
@@ -35,9 +40,7 @@ export default async function ProfilePage(props: PageProps<"/perfil">) {
   return (
     <main className="mx-auto max-w-2xl px-4 pb-10 pt-24 sm:px-6">
       <div className="animate-fade-up flex items-center gap-4">
-        <span className="grid h-16 w-16 shrink-0 place-items-center rounded-full bg-gradient-to-br from-gold-300 to-gold-600 font-display text-2xl font-bold text-black">
-          {name.trim().charAt(0).toUpperCase()}
-        </span>
+        <Avatar avatar={profile?.avatar} name={name} />
         <div className="min-w-0">
           <h1 className="flex flex-wrap items-center gap-2 font-display text-2xl text-white">
             <span className="truncate">{name}</span>
@@ -121,6 +124,11 @@ export default async function ProfilePage(props: PageProps<"/perfil">) {
         <p className="mt-2 text-xs text-zinc-500">E-mail da conta: {user.email}</p>
       </section>
 
+      <section className="mt-6 rounded-2xl border border-white/10 bg-ink-900 p-5">
+        <h2 className="font-display text-lg text-white">Avatar</h2>
+        <AvatarPicker current={profile?.avatar ?? null} name={name} />
+      </section>
+
       <NewTitleNotifications />
 
       <section className="mt-6 rounded-2xl border border-white/10 bg-ink-900 p-5">
@@ -150,6 +158,7 @@ export default async function ProfilePage(props: PageProps<"/perfil">) {
           </Link>
         )}
         <SignOutButton />
+        <SignOutEverywhere />
       </section>
 
       <form action={clearHistory} className="mt-8 border-t border-white/5 pt-5">
