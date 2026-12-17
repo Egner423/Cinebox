@@ -860,3 +860,59 @@ export async function publishAllReady() {
   revalidatePath("/admin/titulos");
   redirect("/admin/titulos/prontos?ok=" + encodeURIComponent(n ? `${n} título(s) publicado(s).` : "Nada para publicar."));
 }
+
+/* ───────────── Coleções ───────────── */
+
+export async function saveCollection(formData: FormData) {
+  await requireAdmin();
+  const supabase = await createServerSupabase();
+  const id = str(formData.get("id"));
+  const name = str(formData.get("name"));
+  const order = intOrNull(str(formData.get("sort_order"))) ?? 0;
+  if (!name || name.length > 80 || Number.isNaN(order)) {
+    redirect("/admin/colecoes?erro=" + encodeURIComponent("Informe um nome válido (até 80 caracteres)."));
+  }
+  const row = { name, slug: slugify(name), sort_order: order };
+  const { error } = id && UUID.test(id)
+    ? await supabase.from("collections").update(row).eq("id", id)
+    : await supabase.from("collections").insert(row);
+  if (error) {
+    const msg = error.code === "23505" ? "Já existe uma coleção com esse nome." : "Não foi possível salvar a coleção.";
+    redirect("/admin/colecoes?erro=" + encodeURIComponent(msg));
+  }
+  await logAdmin(supabase, "Coleção salva", name);
+  refreshCatalog();
+  redirect("/admin/colecoes?ok=" + encodeURIComponent("Coleção salva."));
+}
+
+export async function deleteCollection(formData: FormData) {
+  await requireAdmin();
+  const id = str(formData.get("id"));
+  if (!UUID.test(id)) return;
+  const supabase = await createServerSupabase();
+  const { data: c } = await supabase.from("collections").select("name").eq("id", id).maybeSingle();
+  const { error } = await supabase.from("collections").delete().eq("id", id);
+  if (error) redirect("/admin/colecoes?erro=" + encodeURIComponent("Não foi possível excluir."));
+  await logAdmin(supabase, "Coleção excluída", c?.name ?? id);
+  refreshCatalog();
+  redirect("/admin/colecoes?ok=" + encodeURIComponent("Coleção excluída."));
+}
+
+/** Coloca um título numa coleção (com a posição) ou o tira dela (collection_id vazio). */
+export async function setTitleCollection(formData: FormData) {
+  await requireAdmin();
+  const titleId = str(formData.get("title_id"));
+  const colId = str(formData.get("collection_id"));
+  const order = intOrNull(str(formData.get("collection_order"))) ?? 0;
+  if (!UUID.test(titleId) || (colId && !UUID.test(colId)) || Number.isNaN(order)) {
+    redirect("/admin/colecoes?erro=" + encodeURIComponent("Escolha um título e uma coleção."));
+  }
+  const supabase = await createServerSupabase();
+  const { error } = await supabase
+    .from("titles")
+    .update({ collection_id: colId || null, collection_order: colId ? order : 0 })
+    .eq("id", titleId);
+  if (error) redirect("/admin/colecoes?erro=" + encodeURIComponent("Não foi possível salvar."));
+  refreshCatalog();
+  redirect("/admin/colecoes?ok=" + encodeURIComponent("Coleção atualizada."));
+}

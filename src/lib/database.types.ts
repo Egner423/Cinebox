@@ -33,7 +33,17 @@ export type CategoryRow = {
   created_at: string;
 };
 
+export type CollectionRow = {
+  id: string;
+  name: string;
+  slug: string;
+  sort_order: number;
+  created_at: string;
+};
+
 export type TitleRow = {
+  collection_id: string | null;
+  collection_order: number;
   id: string;
   kind: "movie" | "series";
   title: string;
@@ -248,6 +258,7 @@ export type Database = {
   public: {
     Tables: {
       categories: Table<CategoryRow, "name" | "slug">;
+      collections: Table<CollectionRow, "name" | "slug">;
       titles: Table<TitleRow, "kind" | "title" | "slug">;
       title_categories: Table<
         { title_id: string; category_id: string },

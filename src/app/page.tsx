@@ -3,19 +3,20 @@ import { Clapperboard } from "lucide-react";
 import { HeroCarousel } from "@/components/HeroCarousel";
 import { TitleRow } from "@/components/TitleRow";
 import { ContinueWatchingRow } from "@/components/ContinueWatchingRow";
-import { getCategoryRows, getFeatured, getLatest, getTopWeek } from "@/lib/catalog";
+import { getCategoryRows, getCollectionRows, getFeatured, getLatest, getTopWeek } from "@/lib/catalog";
 
 // A home é gerada uma vez e renovada a cada 5 minutos (ou na hora, quando o admin salva algo).
 export const revalidate = 300;
 
 export default async function HomePage() {
-  const [featured, latest, movies, series, categoryRows, top] = await Promise.all([
+  const [featured, latest, movies, series, categoryRows, top, collectionRows] = await Promise.all([
     getFeatured(),
     getLatest("all", 14),
     getLatest("movie", 14),
     getLatest("series", 14),
     getCategoryRows(6, 14),
     getTopWeek(),
+    getCollectionRows(),
   ]);
 
   if (latest.length === 0) {
@@ -45,6 +46,9 @@ export default async function HomePage() {
         <ContinueWatchingRow />
         <TitleRow heading="Top 10 da semana" titles={top} ranked />
         <TitleRow heading="Novidades" titles={latest} />
+        {collectionRows.map(({ collection, titles }) => (
+          <TitleRow key={collection.id} heading={`Coleção · ${collection.name}`} titles={titles} />
+        ))}
         <TitleRow heading="Filmes" titles={movies} href="/filmes" />
         <TitleRow heading="Séries" titles={series} href="/series" lazy />
         {categoryRows.map(({ category, titles }) => (

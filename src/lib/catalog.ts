@@ -257,3 +257,28 @@ export const getSimilarTitles = unstable_cache(
   ["similar-titles"],
   cacheOpts,
 );
+
+/** Coleções (ex.: Vingadores 1–4): uma linha por coleção, filmes na ordem definida pelo admin. */
+export const getCollectionRows = unstable_cache(
+  async () => {
+    const sb = createPublicSupabase();
+    const { data: cols, error } = await sb.from("collections").select("id, name, slug").order("sort_order").order("name");
+    if (error) throw new Error(`Falha ao carregar coleções: ${error.message}`);
+    const rows = await Promise.all(
+      (cols ?? []).map(async (collection) => {
+        const { data, error: e } = await sb
+          .from("titles")
+          .select(CARD_COLUMNS)
+          .eq("collection_id", collection.id)
+          .order("collection_order", { ascending: true })
+          .order("release_year", { ascending: true })
+          .limit(30);
+        if (e) throw new Error(`Falha ao carregar a coleção: ${e.message}`);
+        return { collection, titles: (data ?? []) as unknown as TitleCardData[] };
+      }),
+    );
+    return rows.filter((r) => r.titles.length > 0);
+  },
+  ["collection-rows"],
+  cacheOpts,
+);
