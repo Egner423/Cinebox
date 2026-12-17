@@ -79,7 +79,21 @@ export function useCast(opts: { src: string; format: "mp4" | "hls"; title: strin
     window.setTimeout(() => setWaiting((w) => (loaded.current ? w : false)), 60000);
   }, []);
 
+  const openWvc = useCallback(async () => {
+    const o = optsRef.current;
+    try {
+      const r = await call<{ installed: boolean }>("openWebVideoCaster", {
+        url: o.src,
+        title: o.title,
+        contentType: o.format === "hls" ? "application/x-mpegURL" : "video/mp4",
+      });
+      return r.installed;
+    } catch {
+      return false;
+    }
+  }, []);
+
   const send = useCallback((method: "play" | "pause" | "seek" | "stop", extra: object = {}) => call(method, extra).catch(() => {}), []);
 
-  return { available, status, casting: status.connected, open, send };
+  return { available, status, casting: status.connected, open, openWvc, send };
 }

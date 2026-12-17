@@ -50,7 +50,7 @@ const SPEEDS = [0.75, 1, 1.25, 1.5, 2];
 type WebkitVideo = HTMLVideoElement & { webkitEnterFullscreen?: () => void };
 type Opt = { index: number; label: string };
 type LockableOrientation = ScreenOrientation & { lock?: (o: string) => Promise<void> };
-type MenuName = "speed" | "quality" | "subs" | "fit" | "report" | null;
+type MenuName = "cast" | "speed" | "quality" | "subs" | "fit" | "report" | null;
 const PROBLEMS: Array<{ kind: string; label: string }> = [
   { kind: "travando", label: "Está travando" },
   { kind: "sem_audio", label: "Sem áudio" },
@@ -851,17 +851,46 @@ export function Player(props: PlayerProps) {
               )}
             </div>
             {cast.available && !isTvMode() && (
-              <button
-                type="button"
-                onClick={() => {
-                  videoRef.current?.pause();
-                  void cast.open();
-                }}
-                aria-label="Transmitir para a TV (Chromecast)"
-                className="grid h-10 w-10 place-items-center rounded-full hover:bg-white/10"
-              >
-                <Cast size={20} />
-              </button>
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={() => setMenu((m) => (m === "cast" ? null : "cast"))}
+                  aria-label="Transmitir para a TV"
+                  aria-expanded={menu === "cast"}
+                  className="grid h-10 w-10 place-items-center rounded-full hover:bg-white/10"
+                >
+                  <Cast size={20} />
+                </button>
+                {menu === "cast" && (
+                  <MenuList>
+                    <MenuItem
+                      active={false}
+                      onClick={() => {
+                        setMenu(null);
+                        videoRef.current?.pause();
+                        void cast.open();
+                      }}
+                    >
+                      Chromecast / Google Cast
+                    </MenuItem>
+                    <MenuItem
+                      active={false}
+                      onClick={() => {
+                        setMenu(null);
+                        videoRef.current?.pause();
+                        void cast.openWvc().then((ok) => {
+                          if (!ok) {
+                            setFlash("Instale o Web Video Caster e toque em transmitir de novo.");
+                            window.setTimeout(() => setFlash(null), 5000);
+                          }
+                        });
+                      }}
+                    >
+                      Web Video Caster
+                    </MenuItem>
+                  </MenuList>
+                )}
+              </div>
             )}
             <button
               type="button"

@@ -49,6 +49,45 @@ public class CastPlugin extends Plugin {
         return s != null && s.isConnected() ? s.getRemoteMediaClient() : null;
     }
 
+    /** Envia o vídeo para o app Web Video Caster (se não estiver instalado, abre a página dele na Play Store). */
+    @PluginMethod
+    public void openWebVideoCaster(PluginCall call) {
+        String url = call.getString("url", "");
+        String title = call.getString("title", "CINEBOX");
+        String type = call.getString("contentType", "application/x-mpegURL");
+        if (url == null || !url.startsWith("https://")) {
+            call.reject("Endereço inválido.");
+            return;
+        }
+        final String pkg = "com.instantbits.cast.webvideo";
+        JSObject o = new JSObject();
+        try {
+            android.content.Intent i = new android.content.Intent(android.content.Intent.ACTION_VIEW);
+            i.setDataAndType(android.net.Uri.parse(url), type);
+            i.setPackage(pkg);
+            i.putExtra("title", title);
+            i.putExtra(android.content.Intent.EXTRA_TITLE, title);
+            i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+            getContext().startActivity(i);
+            o.put("installed", true);
+        } catch (Exception e) {
+            o.put("installed", false);
+            try {
+                android.content.Intent s = new android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("market://details?id=" + pkg));
+                s.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+                getContext().startActivity(s);
+            } catch (Exception e2) {
+                try {
+                    android.content.Intent w = new android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://play.google.com/store/apps/details?id=" + pkg));
+                    w.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+                    getContext().startActivity(w);
+                } catch (Exception ignored) {
+                }
+            }
+        }
+        call.resolve(o);
+    }
+
     @PluginMethod
     public void available(PluginCall call) {
         JSObject o = new JSObject();
