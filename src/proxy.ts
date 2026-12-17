@@ -52,5 +52,6 @@ export const config = {
     "/premium/:path*",
     "/assistir/:path*",
     "/admin/:path*",
+    "/api/admin/:path*",
   ],
 };

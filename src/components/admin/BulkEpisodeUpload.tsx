@@ -1,13 +1,16 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { VideoPickButton } from "@/components/admin/VideoPickButton";
+import type { PickedVideo } from "@/lib/nativeUpload";
+
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { CheckCircle2, Clock, Loader2, X } from "lucide-react";
 import { createEpisodesForUpload } from "@/app/admin/actions";
 import { useUploadQueue } from "@/components/admin/UploadQueue";
 import { inputCls } from "@/components/admin/ui";
 
-type Row = { file: File; number: number; name: string };
+type Row = { file: PickedVideo; number: number; name: string };
 
 function cleanName(file: string) {
   return file.replace(/\.[^.]+$/, "").replace(/[_.]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 200);
@@ -30,15 +33,12 @@ export function BulkEpisodeUpload({
 }) {
   const queue = useUploadQueue();
   const router = useRouter();
-  const input = useRef<HTMLInputElement>(null);
   const [rows, setRows] = useState<Row[]>([]);
   const [busy, setBusy] = useState(false);
   const [mine, setMine] = useState<string[]>([]);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
-  function pick(list: FileList | null) {
-    if (!list) return;
-    const files = Array.from(list).filter((f) => f.type.startsWith("video/"));
+  function pick(files: PickedVideo[]) {
     if (files.length === 0) {
       setMsg({ ok: false, text: "Escolha arquivos de vídeo." });
       return;
@@ -84,14 +84,13 @@ export function BulkEpisodeUpload({
         <p className="text-xs text-zinc-400">
           Escolha os vídeos de uma vez. Os episódios são criados e os vídeos enviados em segundo plano, um de cada vez. Você pode navegar pelo app enquanto envia.
         </p>
-        <button
-          type="button"
-          onClick={() => input.current?.click()}
+        <VideoPickButton
+          multiple
+          onPicked={pick}
           className="rounded-full bg-gradient-to-r from-gold-300 to-gold-600 px-5 py-2.5 text-sm font-semibold text-black"
         >
           Escolher vídeos
-        </button>
-        <input ref={input} type="file" accept="video/*" multiple className="sr-only" onChange={(e) => { pick(e.target.files); e.target.value = ""; }} />
+        </VideoPickButton>
         {rows.length > 0 && (
           <>
             <ul className="space-y-2">

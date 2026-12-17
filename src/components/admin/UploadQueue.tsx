@@ -4,6 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import Link from "next/link";
 import { CheckCircle2, ChevronDown, ChevronUp, Clock, Loader2, RotateCw, UploadCloud, X } from "lucide-react";
 import type { Upload as TusUpload } from "tus-js-client";
+import { nativeRemove, nativeRetry, nativeStart, nativeStatus, type PickedVideo } from "@/lib/nativeUpload";
 import { attachBunnyVideo, createBunnyUpload, getBunnyStatus, type BunnyUploadTicket } from "@/app/admin/bunny-actions";
 
 export type Phase = "queued" | "preparing" | "uploading" | "processing" | "done" | "error" | "interrupted";
@@ -14,6 +15,10 @@ export type Job = {
   href: string;
   fileName: string;
   fileSize: number;
+  /** envio feito pelo serviço nativo do app (continua com o app fechado) */
+  native?: boolean;
+  uri?: string;
+  mime?: string;
   phase: Phase;
   pct: number;
   encode: number;
@@ -23,7 +28,7 @@ export type Job = {
 };
 
 type Ctx = {
-  enqueue: (file: File, label: string, target: Job["target"], href: string) => string;
+  enqueue: (file: PickedVideo, label: string, target: Job["target"], href: string) => string;
   active: number;
   jobs: Job[];
 };
@@ -43,7 +48,7 @@ function loadSaved(): Job[] {
     const list = JSON.parse(raw) as Job[];
     // Depois de recarregar o app, o que estava em andamento fica "interrompido" (precisa escolher o arquivo de novo).
     return list.map((j) =>
-      j.phase === "queued" || j.phase === "preparing" || j.phase === "uploading"
+      !j.native && (j.phase === "queued" || j.phase === "preparing" || j.phase === "uploading")
         ? { ...j, phase: "interrupted" as Phase, canRetry: false }
         : j,
     );
@@ -67,6 +72,10 @@ export function UploadQueueProvider({ children }: { children: React.ReactNode })
   const files = useRef(new Map<string, File>());
   const uploads = useRef(new Map<string, TusUpload>());
   const started = useRef(new Set<string>());
+  const jobsRef = useRef<Job[]>([]);
+  useEffect(() => {
+    jobsRef.current = jobs;
+  }, [jobs]);
 
   useEffect(() => {
     const t = window.setTimeout(() => {
@@ -91,6 +100,36 @@ export function UploadQueueProvider({ children }: { children: React.ReactNode })
 
   const run = useCallback(
     async (job: Job) => {
+      if (job.native) {
+        patch(job.id, { phase: "preparing", pct: 0, encode: 0, error: undefined, canRetry: false });
+        const res = await createBunnyUpload(job.label || job.fileName);
+        if (!res.ok) {
+          patch(job.id, { phase: "error", error: res.error, canRetry: true });
+          return;
+        }
+        const t = res.ticket;
+        try {
+          await nativeStart({
+            id: job.id,
+            uri: job.uri,
+            size: job.fileSize,
+            mime: job.mime || "video/mp4",
+            title: job.label || job.fileName,
+            signature: t.signature,
+            expire: t.expire,
+            videoId: t.videoId,
+            libraryId: t.libraryId,
+            kind: job.target.kind,
+            targetId: job.target.id,
+            playbackUrl: t.playbackUrl,
+            siteUrl: window.location.origin,
+          });
+          patch(job.id, { ticket: t, phase: "uploading" });
+        } catch {
+          patch(job.id, { phase: "error", error: "Não foi possível iniciar o envio no app.", canRetry: true });
+        }
+        return;
+      }
       const file = files.current.get(job.id);
       if (!file) return;
       patch(job.id, { phase: "preparing", pct: 0, encode: 0, error: undefined, canRetry: false });
@@ -155,24 +194,81 @@ export function UploadQueueProvider({ children }: { children: React.ReactNode })
       href,
       fileName: file.name,
       fileSize: file.size,
+      native: Boolean(file.uri && !file.file),
+      uri: file.uri,
+      mime: file.mime,
       phase: "queued",
       pct: 0,
       encode: 0,
     };
-    files.current.set(job.id, file);
+    if (file.file) files.current.set(job.id, file.file);
     setJobs((l) => [...l, job]);
     setOpen(true);
     return job.id;
   }, []);
 
   // Um envio por vez: quando nenhum está rodando, começa o próximo da fila.
-  const busy = jobs.some((j) => j.phase === "preparing" || j.phase === "uploading");
-  const nextJob = jobs.find((j) => j.phase === "queued");
+  const busy = jobs.some((j) => !j.native && (j.phase === "preparing" || j.phase === "uploading"));
+  const nextJob = jobs.find((j) => j.phase === "queued" && !j.native);
+  const nextNative = jobs.find((j) => j.phase === "queued" && j.native);
   useEffect(() => {
     if (busy || !nextJob || started.current.has(nextJob.id)) return;
     started.current.add(nextJob.id);
     void run(nextJob);
   }, [busy, nextJob, run]);
+
+  // Envios nativos: vão direto para o serviço do app, que cuida da fila (mesmo com o app fechado).
+  useEffect(() => {
+    if (!nextNative || started.current.has(nextNative.id)) return;
+    started.current.add(nextNative.id);
+    void run(nextNative);
+  }, [nextNative, run]);
+
+  // Acompanha o serviço nativo (andamento, fim e erros), inclusive de envios feitos com o app fechado.
+  const nativeKey = jobs
+    .filter((j) => j.native && (j.phase === "uploading" || j.phase === "error" || j.phase === "interrupted"))
+    .map((j) => j.id)
+    .join(",");
+  useEffect(() => {
+    if (!hydrated || !nativeKey) return;
+    let stop = false;
+    const tick = async () => {
+      let list;
+      try {
+        list = await nativeStatus();
+      } catch {
+        return;
+      }
+      if (stop) return;
+      for (const j of jobsRef.current) {
+        if (!j.native || (j.phase !== "uploading" && j.phase !== "interrupted")) continue;
+        const n = list.find((x) => x.id === j.id);
+        if (!n) {
+          patch(j.id, { phase: "interrupted", error: undefined });
+        } else if (n.state === "queued" || n.state === "uploading") {
+          if (j.phase !== "uploading" || j.pct !== n.pct) patch(j.id, { phase: "uploading", pct: n.pct });
+        } else if (n.state === "attached") {
+          patch(j.id, { phase: "processing", pct: 100 });
+          void nativeRemove(j.id);
+        } else if (n.state === "uploaded" && j.ticket) {
+          // Enviado com o app fechado, mas não foi ligado ao título: liga agora.
+          const att = await attachBunnyVideo(j.target.kind, j.target.id, j.ticket.playbackUrl);
+          if (att.ok) {
+            patch(j.id, { phase: "processing", pct: 100 });
+            void nativeRemove(j.id);
+          } else patch(j.id, { phase: "error", error: `Enviado, mas não foi possível ligar ao título: ${att.error}`, canRetry: false });
+        } else if (n.state === "error") {
+          patch(j.id, { phase: "error", error: n.error || "O envio falhou.", canRetry: true });
+        }
+      }
+    };
+    void tick();
+    const id = window.setInterval(() => void tick(), 2000);
+    return () => {
+      stop = true;
+      window.clearInterval(id);
+    };
+  }, [hydrated, nativeKey, patch]);
 
   // Acompanha a conversão feita pela Bunny (a cada 5 s, só enquanto houver vídeo sendo preparado).
   const waitingKey = jobs
@@ -227,6 +323,7 @@ export function UploadQueueProvider({ children }: { children: React.ReactNode })
     void uploads.current.get(j.id)?.abort(true);
     uploads.current.delete(j.id);
     files.current.delete(j.id);
+    if (j.native) void nativeRemove(j.id).catch(() => {});
     setJobs((l) => l.filter((x) => x.id !== j.id));
   }
   function dismiss(j: Job) {
@@ -345,6 +442,11 @@ export function UploadQueueProvider({ children }: { children: React.ReactNode })
                         <button
                           type="button"
                           onClick={() => {
+                            if (j.native && j.ticket) {
+                              patch(j.id, { phase: "uploading", error: undefined });
+                              void nativeRetry(j.id).catch(() => patch(j.id, { phase: "error", error: "Não foi possível retomar.", canRetry: true }));
+                              return;
+                            }
                             started.current.delete(j.id);
                             patch(j.id, { phase: "queued" });
                           }}

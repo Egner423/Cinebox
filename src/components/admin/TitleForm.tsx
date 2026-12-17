@@ -1,6 +1,9 @@
 "use client";
 
-import { useRef, useState, useTransition } from "react";
+import { VideoPickButton } from "@/components/admin/VideoPickButton";
+import type { PickedVideo } from "@/lib/nativeUpload";
+
+import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2, Search } from "lucide-react";
 import { VideoUploader } from "@/components/admin/VideoUploader";
@@ -33,7 +36,6 @@ export function TitleForm({
 }) {
   const router = useRouter();
   const queue = useUploadQueue();
-  const bgFile = useRef<HTMLInputElement>(null);
   const [pending, start] = useTransition();
   const [f, setF] = useState({
     ...initial,
@@ -94,14 +96,9 @@ export function TitleForm({
   }
 
   // Salva o título (rascunho, se for novo) e envia o vídeo em segundo plano: dá para cadastrar o próximo filme enquanto sobe.
-  function sendInBackground(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    e.target.value = "";
+  function sendInBackground(items: PickedVideo[]) {
+    const file = items[0];
     if (!file) return;
-    if (!file.type.startsWith("video/")) {
-      setMsg({ ok: false, text: "Escolha um arquivo de vídeo." });
-      return;
-    }
     if (!f.title.trim()) {
       setMsg({ ok: false, text: "Preencha o título antes de enviar o vídeo." });
       return;
@@ -274,17 +271,15 @@ export function TitleForm({
           />
           {bunnyEnabled && (
             <div className="rounded-xl border border-gold-500/30 bg-gold-500/5 p-3">
-              <button
-                type="button"
+              <VideoPickButton
                 disabled={pending}
-                onClick={() => bgFile.current?.click()}
+                onPicked={sendInBackground}
                 className="rounded-full bg-gradient-to-r from-gold-300 to-gold-600 px-5 py-2.5 text-sm font-semibold text-black disabled:opacity-60"
               >
                 Enviar em segundo plano e salvar
-              </button>
-              <input ref={bgFile} type="file" accept="video/*" onChange={sendInBackground} className="sr-only" />
+              </VideoPickButton>
               <p className="mt-2 text-xs text-zinc-400">
-                Salva o título como rascunho, envia o vídeo para a Bunny sem você esperar e liga o vídeo sozinho. Depois é só publicar. Não feche o app até terminar.
+                Salva o título como rascunho, envia o vídeo para a Bunny sem você esperar e liga o vídeo sozinho. Depois é só publicar. No app do celular o envio continua mesmo com o app fechado; no navegador, não feche até terminar.
               </p>
             </div>
           )}

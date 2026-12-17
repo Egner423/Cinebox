@@ -1,6 +1,8 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { VideoPickButton } from "@/components/admin/VideoPickButton";
+
+import { useState } from "react";
 import { Field, inputCls } from "@/components/admin/ui";
 import { VideoUploader } from "@/components/admin/VideoUploader";
 import { useUploadQueue } from "@/components/admin/UploadQueue";
@@ -22,7 +24,6 @@ export function EpisodeVideoFields({
   titleId: string;
 }) {
   const queue = useUploadQueue();
-  const bgFile = useRef<HTMLInputElement>(null);
   const [bgMsg, setBgMsg] = useState<string | null>(null);
   const [url, setUrl] = useState(initialUrl);
   const [format, setFormat] = useState<"mp4" | "hls">(initialFormat);
@@ -38,30 +39,17 @@ export function EpisodeVideoFields({
       />
       {enabled && episodeId && (
         <div className="rounded-xl border border-gold-500/30 bg-gold-500/5 p-3">
-          <button
-            type="button"
-            onClick={() => bgFile.current?.click()}
-            className="rounded-full bg-gradient-to-r from-gold-300 to-gold-600 px-5 py-2.5 text-sm font-semibold text-black"
-          >
-            Enviar em segundo plano
-          </button>
-          <input
-            ref={bgFile}
-            type="file"
-            accept="video/*"
-            className="sr-only"
-            onChange={(e) => {
-              const file = e.target.files?.[0];
-              e.target.value = "";
+          <VideoPickButton
+            onPicked={(items) => {
+              const file = items[0];
               if (!file) return;
-              if (!file.type.startsWith("video/")) {
-                setBgMsg("Escolha um arquivo de vídeo.");
-                return;
-              }
               queue.enqueue(file, episodeName, { kind: "episode", id: episodeId }, `/admin/titulos/${titleId}/episodios`);
               setBgMsg("Enviando em segundo plano. Acompanhe no painel de envios; o vídeo é ligado ao episódio sozinho.");
             }}
-          />
+            className="rounded-full bg-gradient-to-r from-gold-300 to-gold-600 px-5 py-2.5 text-sm font-semibold text-black"
+          >
+            Enviar em segundo plano
+          </VideoPickButton>
           {bgMsg && <p className="mt-2 text-xs text-zinc-300">{bgMsg}</p>}
         </div>
       )}
