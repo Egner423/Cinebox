@@ -9,7 +9,7 @@ export function TitleCard({ title, priority = false }: { title: TitleCardData; p
   const src = posterUrl(title);
   return (
     <Link href={`/titulo/${title.slug}`} className="group block w-full" aria-label={title.title}>
-      <div className="relative aspect-[2/3] overflow-hidden rounded-xl bg-ink-800 ring-1 ring-white/5 transition duration-300 group-hover:-translate-y-1 group-hover:ring-gold-500/60 group-hover:shadow-[0_14px_40px_-14px_rgba(212,169,58,0.5)] group-active:scale-[0.98]">
+      <div className="relative aspect-[2/3] overflow-hidden rounded-xl img-skeleton ring-1 ring-white/5 transition duration-300 group-hover:-translate-y-1 group-hover:ring-gold-500/60 group-hover:shadow-[0_14px_40px_-14px_rgba(212,169,58,0.5)] group-active:scale-[0.98]">
         {src ? (
           <Image
             src={src}

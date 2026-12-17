@@ -22,6 +22,14 @@ export function Footer() {
           Baixar o app (celular e TV)
         </a>
       </p>
+      <p className="mt-3 space-x-3">
+        <a href="/termos" className="text-gold-400 underline-offset-2 hover:underline">
+          Termos de uso
+        </a>
+        <a href="/privacidade" className="text-gold-400 underline-offset-2 hover:underline">
+          Privacidade
+        </a>
+      </p>
       <p className="mt-3">© {new Date().getFullYear()} CINEBOX</p>
     </footer>
   );

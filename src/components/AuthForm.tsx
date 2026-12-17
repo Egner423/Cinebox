@@ -148,6 +148,20 @@ export function AuthForm({ mode, next }: { mode: "login" | "signup"; next: strin
         {isLogin ? "Entrar" : "Criar conta"}
       </button>
 
+      {!isLogin && (
+        <p className="text-center text-xs text-zinc-500">
+          Ao criar a conta, você concorda com os{" "}
+          <Link href="/termos" className="text-gold-400 hover:underline">
+            Termos de uso
+          </Link>{" "}
+          e a{" "}
+          <Link href="/privacidade" className="text-gold-400 hover:underline">
+            Política de Privacidade
+          </Link>
+          .
+        </p>
+      )}
+
       <p className="text-center text-sm text-zinc-500">
         {isLogin ? "Ainda não tem conta? " : "Já tem conta? "}
         <Link

@@ -40,6 +40,9 @@ export default async function AdminTitles({ searchParams }: PageProps<"/admin/ti
         description="Filmes e séries do catálogo."
         actions={
           <div className="flex gap-2">
+            <Link href="/admin/titulos/prontos" className={btnGhost}>
+              Prontos
+            </Link>
             <Link href="/admin/titulos/importar" className={btnGhost}>
               Importar vários
             </Link>

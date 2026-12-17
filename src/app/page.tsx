@@ -46,12 +46,13 @@ export default async function HomePage() {
         <TitleRow heading="Top 10 da semana" titles={top} ranked />
         <TitleRow heading="Novidades" titles={latest} />
         <TitleRow heading="Filmes" titles={movies} href="/filmes" />
-        <TitleRow heading="Séries" titles={series} href="/series" />
+        <TitleRow heading="Séries" titles={series} href="/series" lazy />
         {categoryRows.map(({ category, titles }) => (
           <TitleRow
             key={category.id}
             heading={category.name}
             titles={titles}
+            lazy
             href={`/filmes?categoria=${category.slug}`}
           />
         ))}

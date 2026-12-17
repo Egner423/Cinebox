@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils";
 const ITEMS = [
   { href: "/admin", label: "Painel", exact: true },
   { href: "/admin/titulos", label: "Títulos" },
+  { href: "/admin/titulos/prontos", label: "Prontos" },
   { href: "/admin/categorias", label: "Categorias" },
   { href: "/admin/usuarios", label: "Usuários" },
   { href: "/admin/pagamentos", label: "Pagamentos" },
@@ -24,7 +25,7 @@ export function AdminNav({ problems = 0 }: { problems?: number }) {
   return (
     <nav aria-label="Administração" className="scrollbar-none -mx-4 mb-6 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:px-0">
       {ITEMS.map((i) => {
-        const active = i.exact ? pathname === i.href : pathname.startsWith(i.href);
+        const active = i.exact ? pathname === i.href : pathname.startsWith(i.href) && !(i.href === "/admin/titulos" && pathname.startsWith("/admin/titulos/prontos"));
         return (
           <Link
             key={i.href}

@@ -169,3 +169,24 @@ html[data-tv] header form input {
 html[data-tv] header form input:focus {
   width: 10rem;
 }
+
+/* Carregamento mais leve: placeholder animado atrás das imagens e linhas fora da tela adiadas */
+.img-skeleton {
+  background: linear-gradient(110deg, #16161a 30%, #22222a 50%, #16161a 70%);
+  background-size: 200% 100%;
+  animation: img-shimmer 1.4s linear infinite;
+}
+@keyframes img-shimmer {
+  to {
+    background-position: -200% 0;
+  }
+}
+.row-lazy {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 340px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .img-skeleton {
+    animation: none;
+  }
+}

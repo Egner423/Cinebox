@@ -843,3 +843,20 @@ export async function bulkImportTitles(kind: TmdbKind, text: string): Promise<{ 
   }
   return { ok: true, items };
 }
+
+/** Publica de uma vez todos os rascunhos que já têm vídeo. */
+export async function publishAllReady() {
+  await requireAdmin();
+  const supabase = await createServerSupabase();
+  const { data } = await supabase
+    .from("titles")
+    .update({ is_published: true })
+    .eq("is_published", false)
+    .eq("has_video", true)
+    .select("id");
+  const n = data?.length ?? 0;
+  if (n > 0) await logAdmin(supabase, "Publicação em lote", null, `${n} título(s) publicados`);
+  refreshCatalog();
+  revalidatePath("/admin/titulos");
+  redirect("/admin/titulos/prontos?ok=" + encodeURIComponent(n ? `${n} título(s) publicado(s).` : "Nada para publicar."));
+}
