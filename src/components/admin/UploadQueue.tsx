@@ -4,7 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import Link from "next/link";
 import { CheckCircle2, ChevronDown, ChevronUp, Clock, Loader2, RotateCw, UploadCloud, X } from "lucide-react";
 import type { Upload as TusUpload } from "tus-js-client";
-import { nativeRemove, nativeRetry, nativeStart, nativeStatus, type PickedVideo } from "@/lib/nativeUpload";
+import { nativeRemove, nativeStart, nativeStatus, type PickedVideo } from "@/lib/nativeUpload";
 import { attachBunnyVideo, createBunnyUpload, getBunnyStatus, type BunnyUploadTicket } from "@/app/admin/bunny-actions";
 
 export type Phase = "queued" | "preparing" | "uploading" | "processing" | "done" | "error" | "interrupted";
@@ -442,9 +442,10 @@ export function UploadQueueProvider({ children }: { children: React.ReactNode })
                         <button
                           type="button"
                           onClick={() => {
-                            if (j.native && j.ticket) {
-                              patch(j.id, { phase: "uploading", error: undefined });
-                              void nativeRetry(j.id).catch(() => patch(j.id, { phase: "error", error: "Não foi possível retomar.", canRetry: true }));
+                            if (j.native) {
+                              // Novo pedido de envio (nova autorização), recomeçando com segurança.
+                              started.current.delete(j.id);
+                              patch(j.id, { phase: "queued", ticket: undefined, error: undefined });
                               return;
                             }
                             started.current.delete(j.id);

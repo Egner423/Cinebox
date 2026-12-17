@@ -87,9 +87,10 @@ public class BgUploadPlugin extends Plugin {
         String signature = call.getString("signature", "");
         String videoId = call.getString("videoId", "");
         String libraryId = call.getString("libraryId", "");
-        Long expire = call.getLong("expire", 0L);
-        Long size = call.getLong("size", 0L);
-        if (id == null || id.isEmpty() || uri == null || uri.isEmpty() || videoId == null || videoId.isEmpty() || size == null || size <= 0) {
+        // optLong aceita número inteiro, longo ou texto (getLong devolvia 0 para alguns números)
+        long expire = call.getData().optLong("expire", 0L);
+        long size = call.getData().optLong("size", 0L);
+        if (id == null || id.isEmpty() || uri == null || uri.isEmpty() || videoId == null || videoId.isEmpty() || size <= 0) {
             call.reject("Dados do envio inválidos.");
             return;
         }
