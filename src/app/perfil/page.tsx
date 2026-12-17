@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Crown, History, Shield } from "lucide-react";
+import { Crown, History, Shield, Tv } from "lucide-react";
 import { AppVersion } from "@/components/AppVersion";
 import { SignOutButton } from "@/components/SignOutButton";
 import { NewTitleNotifications } from "@/components/NewTitleNotifications";
@@ -128,6 +128,9 @@ export default async function ProfilePage(props: PageProps<"/perfil">) {
         <p className="mt-2 text-sm text-zinc-400">Sua conta pode ser usada em até 2 aparelhos. Veja quais são e remova os que não usa mais.</p>
         <Link href="/aparelhos" className="mt-4 inline-block rounded-full border border-gold-500/50 px-5 py-2.5 text-sm text-gold-300 hover:bg-gold-500/10">
           Ver meus aparelhos
+        </Link>
+        <Link href="/tv" className="ml-2 mt-4 inline-flex items-center gap-2 rounded-full border border-gold-500/50 px-5 py-2.5 text-sm text-gold-300 hover:bg-gold-500/10">
+          <Tv size={14} /> Entrar na TV
         </Link>
       </section>
 

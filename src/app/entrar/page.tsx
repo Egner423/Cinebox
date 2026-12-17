@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { AuthForm } from "@/components/AuthForm";
+import { TvCodeLogin } from "@/components/TvCodeLogin";
 import { Logo } from "@/components/Logo";
 import { first } from "@/components/CatalogView";
 import { getCurrentUser } from "@/lib/auth";
@@ -26,6 +27,7 @@ export default async function LoginPage(props: PageProps<"/entrar">) {
             </p>
           )}
         </div>
+        <TvCodeLogin next={next} siteHost={(process.env.NEXT_PUBLIC_SITE_URL ?? "").replace(/^https?:\/\//, "").replace(/\/$/, "") || "cinebox-oficial.vercel.app"} />
         <AuthForm mode="login" next={next} />
       </div>
     </main>
