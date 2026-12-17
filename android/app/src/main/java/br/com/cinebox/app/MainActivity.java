@@ -20,6 +20,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(NetworkInfoPlugin.class);
         registerPlugin(NewTitlesPlugin.class);
         registerPlugin(BgUploadPlugin.class);
+        registerPlugin(CastPlugin.class);
         super.onCreate(savedInstanceState);
 
         // Botão voltar: volta uma tela; na tela inicial pede para tocar de novo para sair (não fecha por engano).

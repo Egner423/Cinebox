@@ -7,6 +7,7 @@ import type Hls from "hls.js";
 import {
   ArrowLeft,
   Captions,
+  Cast,
   Crop,
   Flag,
   Gauge,
@@ -25,6 +26,7 @@ import {
 import { getBrowserClient } from "@/lib/supabase/browser";
 import { supabaseKey, supabaseUrl } from "@/lib/env";
 import { cn, formatClock } from "@/lib/utils";
+import { useCast } from "@/lib/cast";
 import { isTvMode, moveFocus } from "@/lib/tv";
 import { enterCinemaMode, exitCinemaMode, hasNativeImmersive } from "@/lib/immersive";
 
@@ -106,6 +108,17 @@ export function Player(props: PlayerProps) {
       /* ignora */
     }
   }
+  const cast = useCast({
+    src,
+    format,
+    title: subtitle ? `${title} · ${subtitle}` : title,
+    getPosition: () => videoRef.current?.currentTime ?? 0,
+    onStop: (pos) => {
+      const v = videoRef.current;
+      if (v && pos > 0) v.currentTime = pos;
+    },
+  });
+  const casting = cast.casting;
   const [levels, setLevels] = useState<Opt[]>([]);
   const [level, setLevel] = useState(-1);
   const [subs, setSubs] = useState<Opt[]>([]);
@@ -837,6 +850,19 @@ export function Player(props: PlayerProps) {
                 </MenuList>
               )}
             </div>
+            {cast.available && !isTvMode() && (
+              <button
+                type="button"
+                onClick={() => {
+                  videoRef.current?.pause();
+                  void cast.open();
+                }}
+                aria-label="Transmitir para a TV (Chromecast)"
+                className="grid h-10 w-10 place-items-center rounded-full hover:bg-white/10"
+              >
+                <Cast size={20} />
+              </button>
+            )}
             <button
               type="button"
               onClick={() => void toggleFullscreen()}
@@ -848,6 +874,36 @@ export function Player(props: PlayerProps) {
           </div>
         </div>
       </div>
+
+      {casting && (
+        <div className="absolute inset-0 z-30 flex flex-col items-center justify-center gap-5 bg-black/95 px-6 text-center">
+          <Cast size={40} className="text-gold-400" />
+          <p className="text-lg font-semibold text-white">Transmitindo para {cast.status.deviceName ?? "a TV"}</p>
+          <p className="max-w-xs truncate text-sm text-zinc-400">{title}</p>
+          <p className="text-sm tabular-nums text-zinc-300">
+            {formatClock(cast.status.position ?? 0)} / {formatClock(cast.status.duration ?? 0)}
+          </p>
+          <div className="flex items-center gap-4">
+            <button type="button" aria-label="Voltar 10 segundos" onClick={() => void cast.send("seek", { position: Math.max(0, (cast.status.position ?? 0) - 10) })} className="grid h-12 w-12 place-items-center rounded-full bg-white/10 active:scale-95">
+              <RotateCcw size={22} />
+            </button>
+            <button
+              type="button"
+              aria-label={cast.status.playing ? "Pausar" : "Reproduzir"}
+              onClick={() => void cast.send(cast.status.playing ? "pause" : "play")}
+              className="grid h-16 w-16 place-items-center rounded-full bg-gradient-to-br from-gold-300 to-gold-600 text-black active:scale-95"
+            >
+              {cast.status.playing ? <Pause size={28} /> : <Play size={28} />}
+            </button>
+            <button type="button" aria-label="Avançar 10 segundos" onClick={() => void cast.send("seek", { position: (cast.status.position ?? 0) + 10 })} className="grid h-12 w-12 place-items-center rounded-full bg-white/10 active:scale-95">
+              <RotateCw size={22} />
+            </button>
+          </div>
+          <button type="button" onClick={() => void cast.send("stop")} className="rounded-full border border-white/20 px-5 py-2 text-sm text-zinc-200 active:scale-95">
+            Parar transmissão
+          </button>
+        </div>
+      )}
 
       {stallHint && (
         <div className="absolute inset-x-0 top-16 z-10 flex justify-center px-4">
