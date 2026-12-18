@@ -92,7 +92,7 @@ export default async function TitlePage(props: PageProps<"/titulo/[slug]">) {
                 {t.categories.map((c) => (
                   <li key={c.id}>
                     <Link
-                      href={`/${isSeries ? "series" : "filmes"}?categoria=${c.slug}`}
+                      href={`/${t.is_anime ? "animes" : isSeries ? "series" : "filmes"}?categoria=${c.slug}`}
                       className="rounded-full border border-white/10 bg-white/5 px-3 py-1 text-xs text-zinc-300 transition hover:border-gold-500/60 hover:text-gold-300"
                     >
                       {c.name}

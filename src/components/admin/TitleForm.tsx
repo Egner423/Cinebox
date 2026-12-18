@@ -306,6 +306,10 @@ export function TitleForm({
           <input type="checkbox" checked={f.is_featured} onChange={(e) => set("is_featured", e.target.checked)} className="size-5 accent-[#d4af37]" />
           Destaque na página inicial
         </label>
+        <label className="flex items-center gap-3 text-sm">
+          <input type="checkbox" checked={f.is_anime} onChange={(e) => set("is_anime", e.target.checked)} className="size-5 accent-[#d4af37]" />
+          É um anime (aparece na aba Animes)
+        </label>
       </Card>
 
       {msg && (

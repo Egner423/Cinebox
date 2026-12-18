@@ -10,7 +10,7 @@ export default async function SeriesPage(props: PageProps<"/series">) {
       heading="Séries"
       description="Todas as séries do catálogo, das mais novas às mais antigas."
       basePath="/series"
-      query={{ kind: "series", category: first(sp.categoria), page: parsePage(sp.pagina) }}
+      query={{ kind: "series", anime: false, category: first(sp.categoria), page: parsePage(sp.pagina) }}
     />
   );
 }

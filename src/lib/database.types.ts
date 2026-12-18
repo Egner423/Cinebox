@@ -42,6 +42,7 @@ export type CollectionRow = {
 };
 
 export type TitleRow = {
+  is_anime: boolean;
   collection_id: string | null;
   collection_order: number;
   id: string;

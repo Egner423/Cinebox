@@ -14,13 +14,14 @@ const REVALIDATE_SECONDS = 300;
 export const PAGE_SIZE = 24;
 
 const CARD_COLUMNS =
-  "id, slug, kind, title, release_year, has_video, poster_path, tmdb_poster_path, banner_path, tmdb_backdrop_path";
+  "id, slug, kind, is_anime, title, release_year, has_video, poster_path, tmdb_poster_path, banner_path, tmdb_backdrop_path";
 
 export type TitleCardData = Pick<
   TitleRow,
   | "id"
   | "slug"
   | "kind"
+  | "is_anime"
   | "title"
   | "release_year"
   | "has_video"
@@ -69,10 +70,11 @@ export const getFeatured = unstable_cache(
 );
 
 export const getLatest = unstable_cache(
-  async (kind: "movie" | "series" | "all", limit: number): Promise<TitleCardData[]> => {
+  async (kind: "movie" | "series" | "anime" | "all", limit: number): Promise<TitleCardData[]> => {
     const sb = createPublicSupabase();
     let query = sb.from("titles").select(CARD_COLUMNS).order("created_at", { ascending: false });
-    if (kind !== "all") query = query.eq("kind", kind);
+    if (kind === "anime") query = query.eq("is_anime", true);
+    else if (kind !== "all") query = query.eq("kind", kind).eq("is_anime", false);
     const { data, error } = await query.limit(limit);
     if (error) throw new Error(`Falha ao carregar títulos: ${error.message}`);
     return (data ?? []) as unknown as TitleCardData[];
@@ -127,6 +129,8 @@ export const getCategoryRows = unstable_cache(
 
 export type CatalogQuery = {
   kind?: "movie" | "series";
+  /** true = só animes; false = sem animes; ausente = todos. */
+  anime?: boolean;
   category?: string;
   q?: string;
   /** Faixa de ano de lançamento (inclusive). */
@@ -168,6 +172,7 @@ export const getCatalogPage = unstable_cache(
     if (query.yearTo !== undefined) builder = builder.lte("release_year", query.yearTo);
 
     if (query.kind) builder = builder.eq("kind", query.kind);
+    if (query.anime !== undefined) builder = builder.eq("is_anime", query.anime);
     if (categoryId) builder = builder.eq("title_categories.category_id", categoryId);
     if (query.q) {
       const term = query.q.replace(/[%_,()\\]/g, " ").trim().slice(0, 80);

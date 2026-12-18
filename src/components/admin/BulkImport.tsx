@@ -15,6 +15,7 @@ const STATUS: Record<BulkItem["status"], { label: string; cls: string }> = {
 
 export function BulkImport() {
   const [kind, setKind] = useState<"movie" | "series">("movie");
+  const [anime, setAnime] = useState(false);
   const [text, setText] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [items, setItems] = useState<BulkItem[] | null>(null);
@@ -27,7 +28,7 @@ export function BulkImport() {
     setError(null);
     setItems(null);
     start(async () => {
-      const r = await bulkImportTitles(kind, text);
+      const r = await bulkImportTitles(kind, text, anime);
       if (!r.ok) setError(r.error);
       else {
         setItems(r.items);
@@ -53,6 +54,10 @@ export function BulkImport() {
             </button>
           ))}
         </div>
+        <label className="flex items-center gap-3 text-sm">
+          <input type="checkbox" checked={anime} onChange={(e) => setAnime(e.target.checked)} className="size-5 accent-[#d4af37]" />
+          Marcar como anime (vai para a aba Animes)
+        </label>
         <textarea
           value={text}
           onChange={(e) => setText(e.target.value)}

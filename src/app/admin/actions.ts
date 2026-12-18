@@ -68,6 +68,7 @@ export type TitleInput = {
   tmdb_backdrop_path: string | null;
   is_published: boolean;
   is_featured: boolean;
+  is_anime: boolean;
   category_ids: string[];
   video_url: string;
   video_format: "mp4" | "hls";
@@ -116,6 +117,7 @@ export async function saveTitle(input: TitleInput): Promise<ActionResult> {
     tmdb_backdrop_path: input.tmdb_backdrop_path,
     is_published: input.is_published,
     is_featured: input.is_featured,
+    is_anime: Boolean(input.is_anime),
   };
 
   const { error } = await supabase.from("titles").upsert(row, { onConflict: "id" });
@@ -722,7 +724,7 @@ const BULK_MAX = 20;
 const BULK_MAX_SERIES = 5;
 
 /** Cria rascunhos (não publicados) a partir de uma lista de nomes. O vídeo é adicionado depois, em cada título. */
-export async function bulkImportTitles(kind: TmdbKind, text: string): Promise<{ ok: true; items: BulkItem[] } | { ok: false; error: string }> {
+export async function bulkImportTitles(kind: TmdbKind, text: string, asAnime = false): Promise<{ ok: true; items: BulkItem[] } | { ok: false; error: string }> {
   await requireAdmin();
   const token = process.env.TMDB_ACCESS_TOKEN;
   if (!token) return { ok: false, error: "A integração com o TMDB ainda não foi configurada (falta a chave TMDB_ACCESS_TOKEN)." };
@@ -795,6 +797,7 @@ export async function bulkImportTitles(kind: TmdbKind, text: string): Promise<{ 
         tmdb_backdrop_path: d.backdrop,
         is_published: false,
         is_featured: false,
+        is_anime: asAnime === true,
       });
       if (error) {
         items.push({ line, status: "erro", title: d.title });

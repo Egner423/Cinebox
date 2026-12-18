@@ -63,9 +63,10 @@ export function SearchFilters({
 
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         <select aria-label="Tipo" value={values.tipo} onChange={(e) => go({ tipo: e.target.value })} className={sel}>
-          <option value="">Filmes e séries</option>
+          <option value="">Filmes, séries e animes</option>
           <option value="movie">Só filmes</option>
           <option value="series">Só séries</option>
+          <option value="anime">Só animes</option>
         </select>
         <select aria-label="Categoria" value={values.categoria} onChange={(e) => go({ categoria: e.target.value })} className={sel}>
           <option value="">Todas as categorias</option>

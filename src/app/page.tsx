@@ -9,11 +9,12 @@ import { getCategoryRows, getFeatured, getLatest, getTopWeek } from "@/lib/catal
 export const revalidate = 300;
 
 export default async function HomePage() {
-  const [featured, latest, movies, series, categoryRows, top] = await Promise.all([
+  const [featured, latest, movies, series, animes, categoryRows, top] = await Promise.all([
     getFeatured(),
     getLatest("all", 14),
     getLatest("movie", 14),
     getLatest("series", 14),
+    getLatest("anime", 14),
     getCategoryRows(6, 14),
     getTopWeek(),
   ]);
@@ -47,6 +48,7 @@ export default async function HomePage() {
         <TitleRow heading="Novidades" titles={latest} />
         <TitleRow heading="Filmes" titles={movies} href="/filmes" />
         <TitleRow heading="Séries" titles={series} href="/series" lazy />
+        {animes.length > 0 && <TitleRow heading="Animes" titles={animes} href="/animes" lazy />}
         {categoryRows.map(({ category, titles }) => (
           <TitleRow
             key={category.id}

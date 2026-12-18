@@ -18,7 +18,8 @@ function yearRange(ano: string): { yearFrom?: number; yearTo?: number } {
 export default async function SearchPage(props: PageProps<"/buscar">) {
   const sp = await props.searchParams;
   const q = first(sp.q)?.trim().slice(0, 80) ?? "";
-  const tipo = first(sp.tipo) === "movie" || first(sp.tipo) === "series" ? (first(sp.tipo) as "movie" | "series") : undefined;
+  const tipoRaw = first(sp.tipo);
+  const tipo = tipoRaw === "movie" || tipoRaw === "series" || tipoRaw === "anime" ? (tipoRaw as "movie" | "series" | "anime") : undefined;
   const categories = await getCategories();
   const categoria = categories.some((c) => c.slug === first(sp.categoria)) ? first(sp.categoria)! : "";
   const ano = /^(antes|(19|20)\d0)$/.test(first(sp.ano) ?? "") ? first(sp.ano)! : "";
@@ -34,7 +35,8 @@ export default async function SearchPage(props: PageProps<"/buscar">) {
       extraParams={{ tipo, ano: ano || undefined, ordem: ordem || undefined }}
       query={{
         q: q || undefined,
-        kind: tipo,
+        kind: tipo === "movie" || tipo === "series" ? tipo : undefined,
+        anime: tipo === "anime" ? true : tipo ? false : undefined,
         category: categoria || undefined,
         sort: ordem === "az" ? "az" : ordem === "ano" ? "year" : "recent",
         ...yearRange(ano),

@@ -28,7 +28,7 @@ export function TitleCard({ title, priority = false }: { title: TitleCardData; p
         )}
         <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent opacity-0 transition group-hover:opacity-100" />
         <span className="absolute left-2 top-2 rounded-md bg-black/70 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-gold-300 backdrop-blur">
-          {kindLabel(title.kind)}
+          {title.is_anime ? "Anime" : kindLabel(title.kind)}
         </span>
         {title.kind === "movie" && <WatchedBadge targetId={title.id} />}
       </div>

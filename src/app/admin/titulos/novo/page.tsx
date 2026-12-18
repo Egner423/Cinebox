@@ -35,6 +35,7 @@ export default async function NewTitle() {
           tmdb_backdrop_path: null,
           is_published: false,
           is_featured: false,
+          is_anime: false,
           category_ids: [],
           video_url: "",
           video_format: "mp4",

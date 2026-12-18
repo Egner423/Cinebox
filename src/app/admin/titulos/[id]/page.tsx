@@ -58,6 +58,7 @@ export default async function EditTitle({ params }: PageProps<"/admin/titulos/[i
           tmdb_backdrop_path: t.tmdb_backdrop_path,
           is_published: t.is_published,
           is_featured: t.is_featured,
+          is_anime: t.is_anime,
           category_ids: (tc ?? []).map((r) => r.category_id),
           video_url: video?.url ?? "",
           video_format: video?.format ?? "mp4",

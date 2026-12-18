@@ -22,7 +22,7 @@ export default async function AdminTitles({ searchParams }: PageProps<"/admin/ti
 
   let query = sb
     .from("titles")
-    .select("id, title, kind, release_year, is_published, is_featured, has_video, poster_path, tmdb_poster_path")
+    .select("id, title, kind, release_year, is_published, is_featured, is_anime, has_video, poster_path, tmdb_poster_path")
     .order("created_at", { ascending: false })
     .range((page - 1) * PAGE_SIZE, page * PAGE_SIZE); // +1 para saber se há próxima
   if (q) query = query.ilike("title", `%${q.replace(/[%_,()]/g, " ")}%`);
@@ -82,6 +82,7 @@ export default async function AdminTitles({ searchParams }: PageProps<"/admin/ti
                     <Badge>{kindLabel(t.kind)}</Badge>
                     {t.release_year && <Badge>{t.release_year}</Badge>}
                     <Badge tone={t.is_published ? "green" : "amber"}>{t.is_published ? "Publicado" : "Rascunho"}</Badge>
+                    {t.is_anime && <Badge tone="gold">Anime</Badge>}
                     {t.is_featured && <Badge tone="gold">Destaque</Badge>}
                     {reactions.has(t.id) && (
                       <Badge>
