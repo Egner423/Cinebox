@@ -99,6 +99,7 @@ export type ProfileRow = {
   display_name: string | null;
   username: string | null;
   avatar: string | null;
+  ranking_opt_in: boolean;
   premium_until: string | null;
   is_blocked: boolean;
   suspended_until: string | null;
@@ -364,6 +365,19 @@ export type Database = {
       support_reply: { Args: { p_ticket: string; p_body: string }; Returns: undefined };
       support_admin_set: { Args: { p_ticket: string; p_status: string }; Returns: undefined };
       support_unread_summary: { Args: Record<string, never>; Returns: { admin: number; user: number } };
+      ranking_settle: { Args: Record<string, never>; Returns: undefined };
+      ranking_week: { Args: { p_offset?: number }; Returns: { rank: number; name: string; avatar: string | null; points: number; is_me: boolean }[] };
+      my_ranking: {
+        Args: Record<string, never>;
+        Returns: {
+          opt_in: boolean;
+          week_points: number;
+          total_points: number;
+          rank: number | null;
+          week_end: string;
+          last_winner: { name: string; points: number; week: string; is_me: boolean } | null;
+        };
+      };
       remove_device: { Args: { p_device_id: string }; Returns: undefined };
       is_device_registered: { Args: { p_device_key: string }; Returns: boolean };
       touch_watch: { Args: { p_title_id: string; p_episode_id?: string | null }; Returns: undefined };

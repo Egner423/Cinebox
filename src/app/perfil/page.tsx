@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Crown, History, MessageCircle, Shield, Tv } from "lucide-react";
+import { Crown, History, MessageCircle, Shield, Trophy, Tv } from "lucide-react";
 import { Avatar } from "@/components/Avatar";
 import { AvatarPicker } from "@/components/AvatarPicker";
 import { SignOutEverywhere } from "@/components/SignOutEverywhere";
@@ -143,6 +143,14 @@ export default async function ProfilePage(props: PageProps<"/perfil">) {
         </Link>
         <Link href="/tv" className="ml-2 mt-4 inline-flex items-center gap-2 rounded-full border border-gold-500/50 px-5 py-2.5 text-sm text-gold-300 hover:bg-gold-500/10">
           <Tv size={14} /> Entrar na TV
+        </Link>
+      </section>
+
+      <section className="mt-6 rounded-2xl border border-white/10 bg-ink-900 p-5">
+        <h2 className="font-display text-lg text-white">Ranking semanal</h2>
+        <p className="mt-2 text-sm text-zinc-400">Ganhe pontos assistindo e dispute 4 dias de Premium toda semana.</p>
+        <Link href="/ranking" className="mt-4 inline-flex items-center gap-2 rounded-full border border-gold-500/50 px-5 py-2.5 text-sm text-gold-300 hover:bg-gold-500/10">
+          <Trophy size={14} /> Ver ranking
         </Link>
       </section>
 

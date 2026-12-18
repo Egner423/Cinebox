@@ -31,6 +31,15 @@ export async function updateAvatar(formData: FormData) {
   redirect("/perfil?salvo=avatar");
 }
 
+export async function setRankingOptIn(formData: FormData) {
+  const user = await requireUser("/ranking");
+  const on = String(formData.get("on") ?? "") === "1";
+  const sb = await createServerSupabase();
+  await sb.from("profiles").update({ ranking_opt_in: on }).eq("id", user.id);
+  revalidatePath("/ranking");
+  redirect("/ranking");
+}
+
 export async function removeFromHistory(formData: FormData) {
   const user = await requireUser("/continuar");
   const titleId = String(formData.get("titleId") ?? "");
