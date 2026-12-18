@@ -15,7 +15,8 @@ export const metadata: Metadata = {
  */
 export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
   await requireAdmin();
-  const { data: summary } = await (await createServerSupabase()).rpc("admin_problem_summary");
+  const sb = await createServerSupabase();
+  const [{ data: summary }, { data: sup }] = await Promise.all([sb.rpc("admin_problem_summary"), sb.rpc("support_unread_summary")]);
   return (
     <div className="mx-auto max-w-5xl px-4 pb-10 pt-20 sm:px-6">
       <div className="mb-4 flex items-center justify-between">
@@ -24,7 +25,7 @@ export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
           Ver o site
         </Link>
       </div>
-      <AdminNav problems={summary?.videos ?? 0} />
+      <AdminNav problems={summary?.videos ?? 0} support={sup?.admin ?? 0} />
       {children}
     </div>
   );

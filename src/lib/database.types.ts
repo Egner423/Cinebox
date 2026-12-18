@@ -112,6 +112,18 @@ export type AnnouncementRow = { id: string; title: string; body: string; is_acti
 export type UserDeviceRow = { id: string; user_id: string; device_key: string; name: string; created_at: string; last_seen: string };
 export type MyListRow = { user_id: string; title_id: string; added_at: string };
 
+export type WatchedRow = { user_id: string; target_id: string; title_id: string; watched_at: string };
+export type SupportTicketRow = {
+  id: string;
+  user_id: string;
+  status: "open" | "closed";
+  admin_unread: boolean;
+  user_unread: boolean;
+  created_at: string;
+  last_message_at: string;
+};
+export type SupportMessageRow = { id: string; ticket_id: string; sender: "user" | "admin"; body: string; created_at: string };
+
 export type WatchHistoryRow = {
   user_id: string;
   title_id: string;
@@ -309,6 +321,9 @@ export type Database = {
         "user_id" | "title_id",
         [FK<"my_list_title_id_fkey", "title_id", "titles">]
       >;
+      watched: Table<WatchedRow, "user_id" | "target_id" | "title_id">;
+      support_tickets: Table<SupportTicketRow, "user_id">;
+      support_messages: Table<SupportMessageRow, "ticket_id" | "sender" | "body">;
       watch_history: Table<
         WatchHistoryRow,
         "user_id" | "title_id",
@@ -343,6 +358,12 @@ export type Database = {
       };
       admin_reset_user_password: { Args: { p_user_id: string; p_new_password: string }; Returns: undefined };
       register_device: { Args: { p_device_key: string; p_name?: string }; Returns: { ok: boolean; reason?: string; limit?: number } };
+      set_watched: { Args: { p_title_id: string; p_episode_id: string | null; p_value: boolean }; Returns: undefined };
+      support_send: { Args: { p_body: string }; Returns: string };
+      support_user_read: { Args: Record<string, never>; Returns: undefined };
+      support_reply: { Args: { p_ticket: string; p_body: string }; Returns: undefined };
+      support_admin_set: { Args: { p_ticket: string; p_status: string }; Returns: undefined };
+      support_unread_summary: { Args: Record<string, never>; Returns: { admin: number; user: number } };
       remove_device: { Args: { p_device_id: string }; Returns: undefined };
       is_device_registered: { Args: { p_device_key: string }; Returns: boolean };
       touch_watch: { Args: { p_title_id: string; p_episode_id?: string | null }; Returns: undefined };

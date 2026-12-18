@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Film } from "lucide-react";
 import type { TitleCardData } from "@/lib/catalog";
 import { posterUrl } from "@/lib/images";
+import { WatchedBadge } from "@/components/WatchedMark";
 import { kindLabel } from "@/lib/utils";
 
 export function TitleCard({ title, priority = false }: { title: TitleCardData; priority?: boolean }) {
@@ -29,6 +30,7 @@ export function TitleCard({ title, priority = false }: { title: TitleCardData; p
         <span className="absolute left-2 top-2 rounded-md bg-black/70 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-gold-300 backdrop-blur">
           {kindLabel(title.kind)}
         </span>
+        {title.kind === "movie" && <WatchedBadge targetId={title.id} />}
       </div>
       <p className="mt-2 line-clamp-1 text-sm font-medium text-zinc-100">{title.title}</p>
       {title.release_year && <p className="text-xs text-zinc-500">{title.release_year}</p>}

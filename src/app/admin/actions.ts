@@ -919,3 +919,26 @@ export async function setTitleCollection(formData: FormData) {
   refreshCatalog();
   redirect("/admin/colecoes?ok=" + encodeURIComponent("Coleção atualizada."));
 }
+
+/* ───────────── Suporte ───────────── */
+
+export async function replySupport(formData: FormData) {
+  await requireAdmin();
+  const ticket = str(formData.get("ticket"));
+  const body = str(formData.get("body"));
+  if (!UUID.test(ticket) || !body || body.length > 1000) redirect(`/admin/suporte/${ticket}?erro=${encodeURIComponent("Escreva uma resposta válida.")}`);
+  const supabase = await createServerSupabase();
+  const { error } = await supabase.rpc("support_reply", { p_ticket: ticket, p_body: body });
+  if (error) redirect(`/admin/suporte/${ticket}?erro=${encodeURIComponent("Não foi possível enviar a resposta.")}`);
+  redirect(`/admin/suporte/${ticket}?ok=${encodeURIComponent("Resposta enviada.")}`);
+}
+
+export async function setSupportStatus(formData: FormData) {
+  await requireAdmin();
+  const ticket = str(formData.get("ticket"));
+  const status = str(formData.get("status"));
+  if (!UUID.test(ticket) || (status !== "open" && status !== "closed")) return;
+  const supabase = await createServerSupabase();
+  await supabase.rpc("support_admin_set", { p_ticket: ticket, p_status: status });
+  redirect(`/admin/suporte/${ticket}?ok=${encodeURIComponent(status === "closed" ? "Conversa encerrada." : "Conversa reaberta.")}`);
+}

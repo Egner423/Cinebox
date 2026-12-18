@@ -1,14 +1,16 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Crown, History, Shield, Tv } from "lucide-react";
+import { Crown, History, MessageCircle, Shield, Tv } from "lucide-react";
 import { Avatar } from "@/components/Avatar";
 import { AvatarPicker } from "@/components/AvatarPicker";
 import { SignOutEverywhere } from "@/components/SignOutEverywhere";
+import { ShareApp } from "@/components/ShareApp";
 import { AppVersion } from "@/components/AppVersion";
 import { SignOutButton } from "@/components/SignOutButton";
 import { NewTitleNotifications } from "@/components/NewTitleNotifications";
 import { clearHistory, updateDisplayName } from "@/app/actions";
 import { first } from "@/components/CatalogView";
+import { createServerSupabase } from "@/lib/supabase/server";
 import { getProfile, requireUser } from "@/lib/auth";
 import { daysLeft, formatDate, isPremiumActive } from "@/lib/premium";
 
@@ -19,6 +21,8 @@ export default async function ProfilePage(props: PageProps<"/perfil">) {
   const profile = await getProfile();
   const sp = await props.searchParams;
 
+  const { data: sup } = await (await createServerSupabase()).rpc("support_unread_summary");
+  const supportUnread = sup?.user ?? 0;
   const premium = isPremiumActive(profile?.premium_until);
   const isAdmin = profile?.role === "admin";
   const name = profile?.display_name ?? user.email ?? "";
@@ -140,6 +144,23 @@ export default async function ProfilePage(props: PageProps<"/perfil">) {
         <Link href="/tv" className="ml-2 mt-4 inline-flex items-center gap-2 rounded-full border border-gold-500/50 px-5 py-2.5 text-sm text-gold-300 hover:bg-gold-500/10">
           <Tv size={14} /> Entrar na TV
         </Link>
+      </section>
+
+      <section className="mt-6 rounded-2xl border border-white/10 bg-ink-900 p-5">
+        <h2 className="font-display text-lg text-white">Suporte</h2>
+        <p className="mt-2 text-sm text-zinc-400">Dúvida ou problema? Escreva para a gente e a resposta chega aqui no app.</p>
+        <Link href="/suporte" className="mt-4 inline-flex items-center gap-2 rounded-full border border-gold-500/50 px-5 py-2.5 text-sm text-gold-300 hover:bg-gold-500/10">
+          <MessageCircle size={14} /> Falar com o suporte
+          {supportUnread > 0 && <span className="rounded-full bg-red-500 px-1.5 py-0.5 text-[10px] font-bold text-white">{supportUnread}</span>}
+        </Link>
+      </section>
+
+      <section className="mt-6 rounded-2xl border border-white/10 bg-ink-900 p-5">
+        <h2 className="font-display text-lg text-white">Convide amigos</h2>
+        <p className="mt-2 text-sm text-zinc-400">Mande o link para baixar o app pelo WhatsApp, com a mensagem já pronta.</p>
+        <div className="mt-4">
+          <ShareApp />
+        </div>
       </section>
 
       <section className="mt-6 flex flex-wrap gap-3">

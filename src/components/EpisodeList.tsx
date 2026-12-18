@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { Play } from "lucide-react";
 import type { EpisodeRow, SeasonRow } from "@/lib/database.types";
+import { WatchedTag, WatchedToggle } from "@/components/WatchedMark";
 import { cn, formatDuration } from "@/lib/utils";
 
 type SeasonWithEpisodes = SeasonRow & { episodes: EpisodeRow[] };
@@ -62,7 +63,10 @@ export function EpisodeList({
                   <span className="truncate text-sm font-medium text-white">
                     {ep.episode_number}. {ep.name}
                   </span>
-                  {duration && <span className="shrink-0 text-xs text-zinc-500">{duration}</span>}
+                  <span className="flex shrink-0 items-center gap-2">
+                    <WatchedTag targetId={ep.id} />
+                    {duration && <span className="text-xs text-zinc-500">{duration}</span>}
+                  </span>
                 </span>
                 {ep.synopsis && (
                   <span className="mt-0.5 line-clamp-2 block text-xs text-zinc-400">{ep.synopsis}</span>
@@ -72,17 +76,18 @@ export function EpisodeList({
           );
           const cls = "group flex items-center gap-3 rounded-xl border border-white/5 bg-ink-900 p-3 transition";
           return (
-            <li key={ep.id}>
+            <li key={ep.id} className="flex items-center gap-2">
               {playable ? (
                 <Link
                   href={`/assistir/${slug}?ep=${ep.id}`}
-                  className={cn(cls, "hover:border-gold-500/40 hover:bg-ink-800")}
+                  className={cn(cls, "min-w-0 flex-1 hover:border-gold-500/40 hover:bg-ink-800")}
                 >
                   {body}
                 </Link>
               ) : (
-                <div className={cn(cls, "opacity-70")}>{body}</div>
+                <div className={cn(cls, "min-w-0 flex-1 opacity-70")}>{body}</div>
               )}
+              <WatchedToggle titleId={season.title_id} episodeId={ep.id} compact />
             </li>
           );
         })}

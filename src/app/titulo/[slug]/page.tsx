@@ -3,6 +3,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Clock, Play } from "lucide-react";
+import { WatchedToggle } from "@/components/WatchedMark";
 import { EpisodeList } from "@/components/EpisodeList";
 import { MyListButton } from "@/components/MyListButton";
 import { ReactionButtons } from "@/components/ReactionButtons";
@@ -115,6 +116,7 @@ export default async function TitlePage(props: PageProps<"/titulo/[slug]">) {
                 </span>
               )}
               <MyListButton titleId={t.id} />
+              {!isSeries && <WatchedToggle titleId={t.id} />}
               <ReactionButtons titleId={t.id} slug={t.slug} />
             </div>
 

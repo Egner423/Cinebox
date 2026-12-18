@@ -16,6 +16,7 @@ import { bunnyConfig } from "@/lib/bunny";
 import { supabaseUrl } from "@/lib/env";
 import { TV_INIT_SCRIPT } from "@/lib/tv";
 import { Splash, SPLASH_SCRIPT } from "@/components/Splash";
+import { WatchedProvider } from "@/components/WatchedProvider";
 import { UpdateNotice } from "@/components/UpdateNotice";
 
 const siteUrl =
@@ -47,6 +48,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="flex min-h-full flex-col">
         <Splash />
         <UploadQueueProvider>
+          <WatchedProvider>
           <MaintenanceBanner />
           <Header />
           <div className="flex-1 pb-20 md:pb-0">{children}</div>
@@ -58,6 +60,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           <PrivateDnsGate />
           <PremiumNotice />
           <ConnectionCheck supabaseOrigin={supabaseUrl()} bunnyHost={bunnyConfig()?.cdnHost ?? null} />
+          </WatchedProvider>
         </UploadQueueProvider>
       </body>
     </html>

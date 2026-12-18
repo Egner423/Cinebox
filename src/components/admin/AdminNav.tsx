@@ -13,6 +13,7 @@ const ITEMS = [
   { href: "/admin/usuarios", label: "Usuários" },
   { href: "/admin/pagamentos", label: "Pagamentos" },
   { href: "/admin/ganhos", label: "Ganhos" },
+  { href: "/admin/suporte", label: "Suporte", support: true },
   { href: "/admin/problemas", label: "Problemas", badge: true },
   { href: "/admin/verificar-videos", label: "Verificar vídeos" },
   { href: "/admin/anuncios", label: "Anúncios" },
@@ -22,7 +23,7 @@ const ITEMS = [
   { href: "/admin/seguranca", label: "Segurança" },
 ];
 
-export function AdminNav({ problems = 0 }: { problems?: number }) {
+export function AdminNav({ problems = 0, support = 0 }: { problems?: number; support?: number }) {
   const pathname = usePathname();
   return (
     <nav aria-label="Administração" className="scrollbar-none -mx-4 mb-6 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:px-0">
@@ -41,6 +42,9 @@ export function AdminNav({ problems = 0 }: { problems?: number }) {
             )}
           >
             {i.label}
+            {"support" in i && i.support && support > 0 && (
+              <span className="ml-1.5 rounded-full bg-red-500 px-1.5 py-0.5 text-[10px] font-bold text-white">{support}</span>
+            )}
             {"badge" in i && i.badge && problems > 0 && (
               <span className="ml-1.5 rounded-full bg-red-500 px-1.5 py-0.5 text-[10px] font-bold text-white">{problems}</span>
             )}

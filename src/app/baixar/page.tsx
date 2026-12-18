@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Download, Smartphone, Tv } from "lucide-react";
+import { ShareApp } from "@/components/ShareApp";
 
 export const metadata: Metadata = {
   title: "Baixar o app",
@@ -21,6 +22,10 @@ export default function BaixarPage() {
       >
         <Download size={20} /> Baixar o app (Android)
       </a>
+
+      <div className="mt-3 flex justify-center">
+        <ShareApp />
+      </div>
 
       <section className="mt-10 rounded-2xl border border-white/10 bg-ink-800 p-5">
         <h2 className="flex items-center gap-2 font-display text-lg text-gold-300">
