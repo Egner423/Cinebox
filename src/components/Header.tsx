@@ -15,6 +15,7 @@ const LINKS = [
   { href: "/", label: "Início" },
   { href: "/filmes", label: "Filmes" },
   { href: "/series", label: "Séries" },
+  { href: "/colecoes", label: "Coleções" },
   { href: "/minha-lista", label: "Minha Lista" },
 ];
 
