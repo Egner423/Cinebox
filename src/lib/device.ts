@@ -43,3 +43,27 @@ export function deviceName(): string {
   const nav = /Edg\//.test(ua) ? "Edge" : /OPR\//.test(ua) ? "Opera" : /Chrome\//.test(ua) ? "Chrome" : /Firefox\//.test(ua) ? "Firefox" : /Safari\//.test(ua) ? "Safari" : "Navegador";
   return `${so} · ${nav}`;
 }
+
+/** Lembra, neste aparelho, que ele já foi aceito na conta (para perceber quando for removido). */
+const REG_KEY = "cinebox:devreg";
+export function markRegistered(userId: string) {
+  try {
+    localStorage.setItem(REG_KEY, userId);
+  } catch {
+    /* sem armazenamento: sem essa checagem */
+  }
+}
+export function wasRegistered(userId: string): boolean {
+  try {
+    return localStorage.getItem(REG_KEY) === userId;
+  } catch {
+    return false;
+  }
+}
+export function clearRegistered() {
+  try {
+    localStorage.removeItem(REG_KEY);
+  } catch {
+    /* ignora */
+  }
+}

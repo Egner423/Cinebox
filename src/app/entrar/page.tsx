@@ -21,6 +21,11 @@ export default async function LoginPage(props: PageProps<"/entrar">) {
           <Logo className="text-2xl" />
           <h1 className="mt-4 font-display text-xl text-white">Bem-vindo de volta</h1>
           <p className="mt-1 text-sm text-zinc-500">Entre para ver sua lista e continuar de onde parou.</p>
+          {first(sp.removido) === "1" && (
+            <p role="alert" className="mt-4 rounded-lg border border-gold-500/30 bg-gold-500/10 px-3 py-2 text-sm text-gold-200">
+              Este aparelho foi removido da conta. Para voltar, entre de novo com seu usuário e senha.
+            </p>
+          )}
           {first(sp.erro) === "confirmacao" && (
             <p role="alert" className="mt-4 rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-sm text-red-300">
               O link de confirmação expirou ou já foi usado. Entre com seu e-mail e senha.

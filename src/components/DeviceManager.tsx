@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2, Smartphone } from "lucide-react";
 import { getBrowserClient } from "@/lib/supabase/browser";
-import { deviceName, getDeviceKey } from "@/lib/device";
+import { deviceName, getDeviceKey, markRegistered } from "@/lib/device";
 import { formatDateTime } from "@/lib/premium";
 
 type Dev = { id: string; name: string; device_key: string; last_seen: string };
@@ -27,7 +27,11 @@ export function DeviceManager({ next, forced }: { next: string; forced: boolean 
       setError("Não foi possível verificar os aparelhos agora. Tente de novo.");
       return false;
     }
-    if (res.ok) return true;
+    if (res.ok) {
+      const { data: s } = await sb.auth.getSession();
+      if (s.session) markRegistered(s.session.user.id);
+      return true;
+    }
     setFull(true);
     const { data } = await sb.from("user_devices").select("id, name, device_key, last_seen").order("last_seen", { ascending: false });
     setDevices(data ?? []);
