@@ -190,3 +190,45 @@ html[data-tv] header form input:focus {
     animation: none;
   }
 }
+
+/* Abertura do app (logo com brilho dourado) */
+.cb-splash {
+  display: none;
+}
+html.cb-splash-on .cb-splash {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: grid;
+  place-items: center;
+  background: #050505;
+  pointer-events: none;
+  animation: cb-splash-out 0.45s ease 1.35s forwards;
+}
+.cb-splash-logo {
+  font-size: 2.4rem;
+  opacity: 0;
+  transform: scale(0.92);
+  animation: cb-splash-in 0.7s ease 0.1s forwards, cb-splash-glow 1.2s ease 0.5s;
+}
+@keyframes cb-splash-in {
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+@keyframes cb-splash-glow {
+  0%,
+  100% {
+    filter: drop-shadow(0 0 0 rgba(232, 194, 102, 0));
+  }
+  50% {
+    filter: drop-shadow(0 0 22px rgba(232, 194, 102, 0.85));
+  }
+}
+@keyframes cb-splash-out {
+  to {
+    opacity: 0;
+    visibility: hidden;
+  }
+}

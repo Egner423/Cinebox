@@ -15,6 +15,8 @@ import { ConnectionCheck } from "@/components/ConnectionCheck";
 import { bunnyConfig } from "@/lib/bunny";
 import { supabaseUrl } from "@/lib/env";
 import { TV_INIT_SCRIPT } from "@/lib/tv";
+import { Splash, SPLASH_SCRIPT } from "@/components/Splash";
+import { UpdateNotice } from "@/components/UpdateNotice";
 
 const siteUrl =
   process.env.NEXT_PUBLIC_SITE_URL ||
@@ -40,8 +42,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html lang="pt-BR" className="h-full" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: TV_INIT_SCRIPT }} />
+        <script dangerouslySetInnerHTML={{ __html: SPLASH_SCRIPT }} />
       </head>
       <body className="flex min-h-full flex-col">
+        <Splash />
         <UploadQueueProvider>
           <MaintenanceBanner />
           <Header />
@@ -50,6 +54,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           <BottomNav />
           <RecoveryRedirect />
           <DeviceGate />
+          <UpdateNotice />
           <PrivateDnsGate />
           <PremiumNotice />
           <ConnectionCheck supabaseOrigin={supabaseUrl()} bunnyHost={bunnyConfig()?.cdnHost ?? null} />

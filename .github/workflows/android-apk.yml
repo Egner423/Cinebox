@@ -59,7 +59,8 @@ jobs:
           cp android/app/build/outputs/apk/debug/app-debug.apk public/CINEBOX.apk
           git config user.name "github-actions"
           git config user.email "github-actions@users.noreply.github.com"
-          git add public/CINEBOX.apk
+          echo '{"build": ${{ github.run_number }}}' > public/apk-version.json
+          git add public/CINEBOX.apk public/apk-version.json
           git commit -m "APK CINEBOX atualizado (build ${{ github.run_number }})" || exit 0
           git pull --rebase --autostash origin "${{ github.ref_name }}"
           git push origin "HEAD:${{ github.ref_name }}"
