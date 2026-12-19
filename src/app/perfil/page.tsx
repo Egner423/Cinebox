@@ -69,9 +69,9 @@ export default async function ProfilePage(props: PageProps<"/perfil">) {
             <CoverPicker />
           </div>
         </div>
-        <div className="relative z-10 px-4 sm:px-6">
+        <div className="px-4 sm:px-6">
           <div className="-mt-12 flex items-end justify-between">
-            <div className="rounded-full border-4 border-ink-950 bg-ink-950">
+            <div className="relative z-10 rounded-full border-4 border-ink-950 bg-ink-950">
               <Avatar avatar={profile?.avatar} name={name} className="h-24 w-24 text-4xl" iconSize={40} />
             </div>
             <a href="#editar" className="mb-1 rounded-full border border-white/20 px-4 py-2 text-sm font-semibold text-white active:scale-95">
