@@ -4,7 +4,7 @@ import { Crown, History, MessageCircle, Shield, Star, Trophy, Tv } from "lucide-
 import { CoverPicker } from "@/components/CoverPicker";
 import { ACHIEVEMENTS } from "@/lib/achievements";
 import { COVERS, mediaUrl } from "@/lib/avatars";
-import { levelInfo } from "@/lib/levels";
+import { formatWatchTime, frameFor, levelInfo } from "@/lib/levels";
 import { Avatar } from "@/components/Avatar";
 import { AvatarPicker } from "@/components/AvatarPicker";
 import { SignOutEverywhere } from "@/components/SignOutEverywhere";
@@ -40,6 +40,9 @@ export default async function ProfilePage(props: PageProps<"/perfil">) {
   const { data: st } = await (await createServerSupabase()).rpc("my_profile_stats");
   const stats = st?.[0] ?? { xp: 0, watched: 0, movies: 0, episodes: 0, animes: 0 };
   const lv = levelInfo(stats.xp);
+  const { data: act } = await (await createServerSupabase()).rpc("my_activity_stats");
+  const activity = act?.[0] ?? { seconds: 0, streak: 0, days: 0 };
+  const frame = frameFor(lv.level);
   const statsFull = { ...stats, level: lv.level, premium, customAvatar: !!profile?.avatar, ranking: !!profile?.ranking_opt_in };
   const unlocked = ACHIEVEMENTS.filter((a) => a.ok(statsFull)).length;
   const joined = new Date(profile?.created_at ?? user.created_at).toLocaleDateString("pt-BR", { month: "long", year: "numeric", timeZone: "America/Sao_Paulo" });
@@ -71,7 +74,10 @@ export default async function ProfilePage(props: PageProps<"/perfil">) {
         </div>
         <div className="px-4 sm:px-6">
           <div className="-mt-12 flex items-end justify-between">
-            <div className="relative z-10 rounded-full border-4 border-ink-950 bg-ink-950">
+            <div
+              className="relative z-10 rounded-full border-4 border-ink-950 bg-ink-950"
+              style={frame.current ? { boxShadow: `0 0 0 3px ${frame.current.color}, 0 0 20px ${frame.current.glow}` } : undefined}
+            >
               <Avatar avatar={profile?.avatar} name={name} className="h-24 w-24 text-4xl" iconSize={40} />
             </div>
             <a href="#editar" className="mb-1 rounded-full border border-white/20 px-4 py-2 text-sm font-semibold text-white active:scale-95">
@@ -91,6 +97,10 @@ export default async function ProfilePage(props: PageProps<"/perfil">) {
           <span className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-gold-500/40 bg-gold-500/10 px-3 py-1 text-sm font-semibold text-gold-300">
             <Star size={14} /> Nível {lv.level}
           </span>
+          <p className="mt-2 text-xs text-zinc-500">
+            {frame.current ? `Moldura ${frame.current.name}` : "Sem moldura ainda"}
+            {frame.next ? ` · próxima: ${frame.next.name} no nível ${frame.next.minLevel}` : " · moldura máxima!"}
+          </p>
         </div>
       </div>
 
@@ -121,6 +131,20 @@ export default async function ProfilePage(props: PageProps<"/perfil">) {
             <p className="text-xs text-zinc-400">{l}</p>
           </div>
         ))}
+      </section>
+
+      <section className="mt-3 grid grid-cols-2 gap-3 text-center">
+        <div className="rounded-2xl border border-white/10 bg-ink-900 py-4">
+          <p className="font-display text-2xl text-white">{activity.streak > 0 ? "🔥 " : ""}{activity.streak}</p>
+          <p className="text-xs text-zinc-400">{activity.streak === 1 ? "dia seguido" : "dias seguidos"}</p>
+        </div>
+        <div className="rounded-2xl border border-white/10 bg-ink-900 py-4">
+          <p className="font-display text-2xl text-white">{formatWatchTime(activity.seconds)}</p>
+          <p className="text-xs text-zinc-400">tempo assistido</p>
+        </div>
+        <p className="col-span-2 text-xs text-zinc-600">
+          A sequência conta os dias em que você assistiu. Ela só zera se você ficar um dia inteiro sem assistir.
+        </p>
       </section>
 
       <section className="mt-6">
