@@ -367,6 +367,7 @@ export type Database = {
       support_reply: { Args: { p_ticket: string; p_body: string }; Returns: undefined };
       support_admin_set: { Args: { p_ticket: string; p_status: string }; Returns: undefined };
       support_unread_summary: { Args: Record<string, never>; Returns: { admin: number; user: number } };
+      admin_user_activity: { Args: { p_user: string }; Returns: unknown };
       my_profile_stats: { Args: Record<string, never>; Returns: { xp: number; watched: number; movies: number; episodes: number; animes: number }[] };
       ranking_settle: { Args: Record<string, never>; Returns: undefined };
       ranking_week: { Args: { p_offset?: number }; Returns: { rank: number; name: string; avatar: string | null; points: number; is_me: boolean }[] };

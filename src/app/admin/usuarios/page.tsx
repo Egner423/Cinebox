@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { first, parsePage } from "@/components/CatalogView";
 import { Pager } from "@/components/Pager";
@@ -64,6 +65,11 @@ export default async function UsersPage({ searchParams }: PageProps<"/admin/usua
                 {(u.is_blocked || suspended) && u.block_reason && (
                   <p className="mt-1 text-xs text-red-300">Motivo: {u.block_reason}</p>
                 )}
+                <div className="mt-3">
+                  <Link href={`/admin/usuarios/${u.id}`} className={btnGhost + " inline-block"}>
+                    Ver histórico
+                  </Link>
+                </div>
                 {!isAdmin && (
                   <div className="mt-3 flex flex-wrap items-center gap-2">
                     <form action={adjustPremium} className="flex items-center gap-2">
