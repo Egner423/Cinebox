@@ -2,13 +2,16 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import type { User } from "@supabase/supabase-js";
 import { Crown, LogOut, PlayCircle, Shield, UserRound } from "lucide-react";
 import { getBrowserClient } from "@/lib/supabase/browser";
+import { Avatar } from "@/components/Avatar";
 
 export function AuthMenu() {
   const router = useRouter();
+  const pathname = usePathname();
+  const [avatar, setAvatar] = useState<string | null>(null);
   const [user, setUser] = useState<User | null>(null);
   const [ready, setReady] = useState(false);
   const [adminFor, setAdminFor] = useState<string | null>(null);
@@ -34,16 +37,18 @@ export function AuthMenu() {
     let cancelled = false;
     getBrowserClient()
       .from("profiles")
-      .select("role")
+      .select("role, avatar")
       .eq("id", userId)
       .maybeSingle()
       .then(({ data }) => {
-        if (!cancelled) setAdminFor(data?.role === "admin" ? userId : null);
+        if (cancelled) return;
+        setAdminFor(data?.role === "admin" ? userId : null);
+        setAvatar(data?.avatar ?? null);
       });
     return () => {
       cancelled = true;
     };
-  }, [userId]);
+  }, [userId, pathname]);
 
   useEffect(() => {
     if (!open) return;
@@ -90,9 +95,9 @@ export function AuthMenu() {
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label="Menu da conta"
-        className="grid h-9 w-9 place-items-center rounded-full bg-gradient-to-br from-gold-300 to-gold-600 text-sm font-bold text-black ring-2 ring-transparent transition hover:ring-gold-300/60"
+        className="rounded-full ring-2 ring-transparent transition hover:ring-gold-300/60"
       >
-        {initial}
+        <Avatar avatar={avatar} name={initial} className="h-9 w-9 text-sm" iconSize={18} />
       </button>
       {open && (
         <div
