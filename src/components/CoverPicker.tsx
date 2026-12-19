@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { createPortal } from "react-dom";
 import { ImageIcon, X } from "lucide-react";
 import { PhotoField } from "@/components/PhotoField";
 import { COVERS } from "@/lib/avatars";
@@ -17,8 +18,9 @@ export function CoverPicker() {
       >
         <ImageIcon size={16} /> Editar capa
       </button>
-      {open && (
-        <div className="fixed inset-0 z-[80] flex items-end bg-black/70 sm:items-center sm:justify-center" role="dialog" aria-modal="true" aria-label="Editar capa">
+      {open &&
+        createPortal(
+        <div className="fixed inset-0 z-[200] flex items-end bg-black/70 sm:items-center sm:justify-center" role="dialog" aria-modal="true" aria-label="Editar capa">
           <div className="max-h-[85vh] w-full overflow-y-auto rounded-t-3xl border border-white/10 bg-ink-900 p-5 sm:max-w-md sm:rounded-3xl">
             <div className="flex items-center justify-between">
               <h2 className="font-display text-lg text-white">Capa do perfil</h2>
@@ -40,7 +42,8 @@ export function CoverPicker() {
               <PhotoField kind="cover" name="cover" action={updateCover} label="Usar foto da galeria" />
             </div>
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
     </>
   );
