@@ -100,6 +100,7 @@ export type ProfileRow = {
   display_name: string | null;
   username: string | null;
   avatar: string | null;
+  cover: string | null;
   ranking_opt_in: boolean;
   premium_until: string | null;
   is_blocked: boolean;
@@ -366,6 +367,7 @@ export type Database = {
       support_reply: { Args: { p_ticket: string; p_body: string }; Returns: undefined };
       support_admin_set: { Args: { p_ticket: string; p_status: string }; Returns: undefined };
       support_unread_summary: { Args: Record<string, never>; Returns: { admin: number; user: number } };
+      my_profile_stats: { Args: Record<string, never>; Returns: { xp: number; watched: number; movies: number; episodes: number; animes: number }[] };
       ranking_settle: { Args: Record<string, never>; Returns: undefined };
       ranking_week: { Args: { p_offset?: number }; Returns: { rank: number; name: string; avatar: string | null; points: number; is_me: boolean }[] };
       my_ranking: {

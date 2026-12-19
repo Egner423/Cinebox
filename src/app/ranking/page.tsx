@@ -89,7 +89,7 @@ export default async function RankingPage(props: PageProps<"/ranking">) {
           {list.map((r) => (
             <li key={r.rank} className={cn("flex items-center gap-3 rounded-xl border p-3", r.is_me ? "border-gold-500/50 bg-gold-500/10" : "border-white/5 bg-ink-900")}>
               <span className={cn("w-7 text-center font-display text-lg", r.rank === 1 ? "text-gold-300" : "text-zinc-500")}>{r.rank === 1 ? "🥇" : r.rank === 2 ? "🥈" : r.rank === 3 ? "🥉" : r.rank}</span>
-              <Avatar avatar={r.avatar} name={r.name} className="h-10 w-10 text-base" iconSize={18} />
+              <Avatar avatar={r.avatar} name={r.name} className="h-10 w-10 text-base" iconSize={18} allowPhoto={false} />
               <span className="min-w-0 flex-1 truncate text-sm font-medium text-white">
                 {r.name}
                 {r.is_me && <span className="ml-2 text-xs text-gold-300">(você)</span>}

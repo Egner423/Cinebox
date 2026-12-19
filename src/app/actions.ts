@@ -1,6 +1,6 @@
 "use server";
 
-import { parseAvatar } from "@/lib/avatars";
+import { isValidCover, parseAvatarValue } from "@/lib/avatars";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
@@ -20,15 +20,40 @@ export async function updateDisplayName(formData: FormData) {
   redirect("/perfil?salvo=nome");
 }
 
+async function removeOldPhoto(sb: Awaited<ReturnType<typeof createServerSupabase>>, old: string | null | undefined, userId: string) {
+  if (!old?.startsWith("photo:")) return;
+  const path = old.slice(6);
+  if (path.startsWith(`${userId}/`)) await sb.storage.from("profile-media").remove([path]);
+}
+
 export async function updateAvatar(formData: FormData) {
   const user = await requireUser("/perfil");
-  const parsed = parseAvatar(String(formData.get("avatar") ?? ""));
+  const raw = String(formData.get("avatar") ?? "");
+  const parsed = parseAvatarValue(raw);
   if (!parsed) redirect("/perfil?erro=salvar");
+  if (parsed.kind === "photo" && !parsed.path.startsWith(`${user.id}/`)) redirect("/perfil?erro=salvar");
+  const value = parsed.kind === "icon" ? `${parsed.icon}-${parsed.color}` : parsed.kind === "art" ? `art:${parsed.id}` : `photo:${parsed.path}`;
   const sb = await createServerSupabase();
-  const { error } = await sb.from("profiles").update({ avatar: `${parsed.icon}-${parsed.color}` }).eq("id", user.id);
+  const { data: before } = await sb.from("profiles").select("avatar").eq("id", user.id).maybeSingle();
+  const { error } = await sb.from("profiles").update({ avatar: value }).eq("id", user.id);
   if (error) redirect("/perfil?erro=salvar");
+  if (before?.avatar !== value) await removeOldPhoto(sb, before?.avatar, user.id);
   revalidatePath("/perfil");
   redirect("/perfil?salvo=avatar");
+}
+
+export async function updateCover(formData: FormData) {
+  const user = await requireUser("/perfil");
+  const value = String(formData.get("cover") ?? "");
+  if (!isValidCover(value)) redirect("/perfil?erro=salvar");
+  if (value.startsWith("photo:") && !value.slice(6).startsWith(`${user.id}/`)) redirect("/perfil?erro=salvar");
+  const sb = await createServerSupabase();
+  const { data: before } = await sb.from("profiles").select("cover").eq("id", user.id).maybeSingle();
+  const { error } = await sb.from("profiles").update({ cover: value }).eq("id", user.id);
+  if (error) redirect("/perfil?erro=salvar");
+  if (before?.cover !== value) await removeOldPhoto(sb, before?.cover, user.id);
+  revalidatePath("/perfil");
+  redirect("/perfil?salvo=capa");
 }
 
 export async function setRankingOptIn(formData: FormData) {
