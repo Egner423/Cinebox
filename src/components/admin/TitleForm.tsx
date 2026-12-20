@@ -10,7 +10,7 @@ import { VideoUploader } from "@/components/admin/VideoUploader";
 import { useUploadQueue } from "@/components/admin/UploadQueue";
 import { ImageUploader } from "@/components/admin/ImageUploader";
 import { Card, Field, btnGhost, btnGold, inputCls } from "@/components/admin/ui";
-import { saveTitle, syncSeriesFromTmdb, type TitleInput } from "@/app/admin/actions";
+import { ensureCategories, saveTitle, syncSeriesFromTmdb, type TitleInput } from "@/app/admin/actions";
 import { slugify } from "@/lib/utils";
 
 type Cat = { id: string; name: string };
@@ -48,6 +48,8 @@ export function TitleForm({
   const [hits, setHits] = useState<Hit[]>([]);
   const [searching, setSearching] = useState(false);
   const [tmdbMsg, setTmdbMsg] = useState<string | null>(null);
+  // Gêneros do TMDB que ainda não são categoria: são criados ao salvar e ficam na lista até você remover.
+  const [newGenres, setNewGenres] = useState<string[]>([]);
 
   const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF((s) => ({ ...s, [k]: v }));
 
@@ -82,6 +84,7 @@ export function TitleForm({
       const genreIds = categories
         .filter((c) => (j.genres as string[]).some((g) => g.toLowerCase() === c.name.toLowerCase()))
         .map((c) => c.id);
+      setNewGenres((j.genres as string[]).filter((g) => !categories.some((c) => c.name.toLowerCase() === g.toLowerCase())));
       setF((s) => ({
         ...s,
         kind: isNew ? kind : s.kind,
@@ -97,10 +100,20 @@ export function TitleForm({
         category_ids: Array.from(new Set([...s.category_ids, ...genreIds])),
       }));
       setHits([]);
-      setTmdbMsg((isNew && j.is_anime ? "Detectado como anime: vai para a aba Animes. " : "") + (isNew && kind === "series" ? "Ao salvar, todas as temporadas e episódios também são importados. " : "") + "Dados importados. Revise e salve. (Gêneros só entram se já existir categoria com o mesmo nome.)");
+      setTmdbMsg((isNew && j.is_anime ? "Detectado como anime: vai para a aba Animes. " : "") + (isNew && kind === "series" ? "Ao salvar, todas as temporadas e episódios também são importados. " : "") + "Dados importados. Revise e salve. As categorias do TMDB que ainda não existem são criadas ao salvar (você pode removê-las depois em Categorias).");
     } catch (e) {
       setTmdbMsg(e instanceof Error ? e.message : "Falha ao importar.");
     }
+  }
+
+  // Cria as categorias que faltam e devolve os dados do formulário já com elas.
+  async function withNewCategories() {
+    if (newGenres.length === 0) return f;
+    const ids = await ensureCategories(newGenres);
+    const next = { ...f, category_ids: Array.from(new Set([...f.category_ids, ...ids])) };
+    setF(next);
+    setNewGenres([]);
+    return next;
   }
 
   // Salva o título (rascunho, se for novo) e envia o vídeo em segundo plano: dá para cadastrar o próximo filme enquanto sobe.
@@ -113,7 +126,8 @@ export function TitleForm({
     }
     setMsg(null);
     start(async () => {
-      const res = await saveTitle({ ...f, is_published: isNew ? false : f.is_published, video_url: isNew ? "" : f.video_url });
+      const data = await withNewCategories();
+      const res = await saveTitle({ ...data, is_published: isNew ? false : data.is_published, video_url: isNew ? "" : data.video_url });
       if (!res.ok) {
         setMsg({ ok: false, text: res.error });
         return;
@@ -131,7 +145,8 @@ export function TitleForm({
     e.preventDefault();
     setMsg(null);
     start(async () => {
-      const res = await saveTitle(f);
+      const data = await withNewCategories();
+      const res = await saveTitle(data);
       if (res.ok) {
         let extra = "";
         if (isNew && f.kind === "series" && f.tmdb_id) {
@@ -238,6 +253,11 @@ export function TitleForm({
 
       <Card>
         <p className="mb-2 text-sm text-zinc-400">Categorias</p>
+        {newGenres.length > 0 && (
+          <p className="mb-2 rounded-lg border border-gold-500/30 bg-gold-500/10 px-3 py-2 text-xs text-gold-300">
+            Categorias novas do TMDB, criadas ao salvar: {newGenres.join(", ")}.
+          </p>
+        )}
         {categories.length === 0 ? (
           <p className="text-sm text-zinc-500">Ainda não há categorias. Crie em “Categorias”.</p>
         ) : (

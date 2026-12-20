@@ -215,6 +215,36 @@ export async function saveCategory(formData: FormData) {
   redirect("/admin/categorias?ok=" + encodeURIComponent("Categoria salva."));
 }
 
+/** Garante que cada gênero do TMDB exista como categoria (cria as que faltam) e devolve os ids. */
+async function ensureCategoryIds(supabase: Awaited<ReturnType<typeof createServerSupabase>>, names: string[]): Promise<string[]> {
+  const wanted = Array.from(new Set(names.map((n) => n.trim().slice(0, 60)).filter(Boolean)));
+  if (wanted.length === 0) return [];
+  const { data: existing } = await supabase.from("categories").select("id, name");
+  const ids: string[] = [];
+  let created = 0;
+  for (const name of wanted) {
+    const hit = (existing ?? []).find((c) => c.name.toLowerCase() === name.toLowerCase());
+    if (hit) {
+      ids.push(hit.id);
+      continue;
+    }
+    const { data: row, error } = await supabase.from("categories").insert({ name, slug: slugify(name) || `cat-${Date.now()}`, sort_order: 0 }).select("id").single();
+    if (!error && row) {
+      ids.push(row.id);
+      created++;
+    }
+  }
+  if (created > 0) refreshCatalog();
+  return ids;
+}
+
+export async function ensureCategories(names: string[]): Promise<string[]> {
+  await requireAdmin();
+  if (!Array.isArray(names) || names.length > 20) return [];
+  const supabase = await createServerSupabase();
+  return ensureCategoryIds(supabase, names.filter((n): n is string => typeof n === "string"));
+}
+
 export async function deleteCategory(formData: FormData) {
   await requireAdmin();
   const id = str(formData.get("id"));
@@ -746,7 +776,6 @@ export async function bulkImportTitles(kind: TmdbKind, text: string, asAnime = f
   if (lines.length > max) return { ok: false, error: `Envie no máximo ${max} ${kind === "series" ? "séries" : "nomes"} por vez.` };
 
   const supabase = await createServerSupabase();
-  const { data: cats } = await supabase.from("categories").select("id, name");
   const items: BulkItem[] = [];
 
   for (const line of lines) {
@@ -804,9 +833,7 @@ export async function bulkImportTitles(kind: TmdbKind, text: string, asAnime = f
         items.push({ line, status: "erro", title: d.title });
         continue;
       }
-      const genreIds = (cats ?? [])
-        .filter((c) => d.genres.some((g) => g.toLowerCase() === c.name.toLowerCase()))
-        .map((c) => ({ title_id: id, category_id: c.id }));
+      const genreIds = (await ensureCategoryIds(supabase, d.genres)).map((category_id) => ({ title_id: id, category_id }));
       if (genreIds.length > 0) await supabase.from("title_categories").insert(genreIds);
       let seasonCount = 0;
       let episodeCount = 0;

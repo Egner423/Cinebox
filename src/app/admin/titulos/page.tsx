@@ -26,7 +26,8 @@ export default async function AdminTitles({ searchParams }: PageProps<"/admin/ti
     .order("created_at", { ascending: false })
     .range((page - 1) * PAGE_SIZE, page * PAGE_SIZE); // +1 para saber se há próxima
   if (q) query = query.ilike("title", `%${q.replace(/[%_,()]/g, " ")}%`);
-  if (kind === "movie" || kind === "series") query = query.eq("kind", kind);
+  if (kind === "anime") query = query.eq("is_anime", true);
+  else if (kind === "movie" || kind === "series") query = query.eq("kind", kind).eq("is_anime", false);
   const { data, error } = await query;
   const rows = (data ?? []).slice(0, PAGE_SIZE);
   const hasMore = (data?.length ?? 0) > PAGE_SIZE;
@@ -59,6 +60,7 @@ export default async function AdminTitles({ searchParams }: PageProps<"/admin/ti
           <option value="">Todos</option>
           <option value="movie">Filmes</option>
           <option value="series">Séries</option>
+          <option value="anime">Animes</option>
         </select>
         <button className={btnGhost}>Filtrar</button>
       </form>
