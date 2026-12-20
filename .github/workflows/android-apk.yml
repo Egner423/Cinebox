@@ -33,6 +33,11 @@ jobs:
         with:
           path: ~/.android/debug.keystore
           key: cinebox-keystore-v1
+      - name: Chave de assinatura do segredo (tem prioridade sobre o cache)
+        env:
+          KS: ${{ secrets.CINEBOX_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KS" ]; then mkdir -p ~/.android && echo "$KS" | base64 -d > ~/.android/debug.keystore && echo "Usando a chave do segredo"; fi
       - run: npm ci
       - name: Sincronizar projeto Android
         env:
