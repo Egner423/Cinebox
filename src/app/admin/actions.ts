@@ -245,6 +245,18 @@ export async function ensureCategories(names: string[]): Promise<string[]> {
   return ensureCategoryIds(supabase, names.filter((n): n is string => typeof n === "string"));
 }
 
+/** Atraso do áudio (ms) de um filme ou episódio, salvo para todos os usuários. */
+export async function saveAudioDelay(titleId: string, episodeId: string | null, ms: number): Promise<{ ok: boolean }> {
+  await requireAdmin();
+  if (!UUID.test(titleId) || (episodeId !== null && !UUID.test(episodeId))) return { ok: false };
+  if (!Number.isInteger(ms) || ms < 0 || ms > 3000) return { ok: false };
+  const supabase = await createServerSupabase();
+  const { error } = episodeId
+    ? await supabase.from("episodes").update({ audio_delay_ms: ms }).eq("id", episodeId)
+    : await supabase.from("titles").update({ audio_delay_ms: ms }).eq("id", titleId);
+  return { ok: !error };
+}
+
 export async function deleteCategory(formData: FormData) {
   await requireAdmin();
   const id = str(formData.get("id"));

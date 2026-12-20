@@ -42,6 +42,7 @@ export type CollectionRow = {
 };
 
 export type TitleRow = {
+  audio_delay_ms: number;
   is_anime: boolean;
   collection_id: string | null;
   collection_order: number;
@@ -76,6 +77,7 @@ export type SeasonRow = {
 };
 
 export type EpisodeRow = {
+  audio_delay_ms: number;
   id: string;
   season_id: string;
   episode_number: number;

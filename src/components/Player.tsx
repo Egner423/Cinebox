@@ -11,6 +11,7 @@ import {
   Crop,
   Flag,
   Gauge,
+  Headphones,
   Loader2,
   Maximize,
   Minimize,
@@ -27,6 +28,7 @@ import { getBrowserClient } from "@/lib/supabase/browser";
 import { supabaseKey, supabaseUrl } from "@/lib/env";
 import { cn, formatClock } from "@/lib/utils";
 import { useCast } from "@/lib/cast";
+import { saveAudioDelay } from "@/app/admin/actions";
 import { isTvMode, moveFocus } from "@/lib/tv";
 import { enterCinemaMode, exitCinemaMode, hasNativeImmersive } from "@/lib/immersive";
 
@@ -43,14 +45,18 @@ export type PlayerProps = {
   nextHref?: string | null;
   nextEpisodeId?: string | null;
   nextLabel?: string | null;
+  /** atraso do áudio definido pelo admin para este vídeo (ms) */
+  audioDelayMs?: number;
+  isAdmin?: boolean;
 };
 
 const SPEEDS = [0.75, 1, 1.25, 1.5, 2];
+const AUDIO_DELAYS = [0, 200, 300, 400, 500, 600, 800, 1000, 1500, 2000];
 
 type WebkitVideo = HTMLVideoElement & { webkitEnterFullscreen?: () => void };
 type Opt = { index: number; label: string };
 type LockableOrientation = ScreenOrientation & { lock?: (o: string) => Promise<void> };
-type MenuName = "cast" | "speed" | "quality" | "subs" | "fit" | "report" | null;
+type MenuName = "cast" | "audio" | "speed" | "quality" | "subs" | "fit" | "report" | null;
 const PROBLEMS: Array<{ kind: string; label: string }> = [
   { kind: "travando", label: "Está travando" },
   { kind: "sem_audio", label: "Sem áudio" },
@@ -62,8 +68,7 @@ type FitMode = "contain" | "cover" | "zoom";
 const FIT_LABEL: Record<FitMode, string> = { contain: "Ajustar (inteiro)", cover: "Preencher tela", zoom: "Ampliar (corta bordas pretas)" };
 
 export function Player(props: PlayerProps) {
-  const { userId, titleId, episodeId, title, subtitle, src, format, startAt, backHref, nextHref, nextEpisodeId, nextLabel } =
-    props;
+  const { userId, titleId, episodeId, title, subtitle, src, format, startAt, backHref, nextHref, nextEpisodeId, nextLabel, isAdmin } = props;
   const router = useRouter();
   const containerRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -80,6 +85,13 @@ export function Player(props: PlayerProps) {
   const [volume, setVolume] = useState(1);
   const [muted, setMuted] = useState(false);
   const [rate, setRate] = useState(1);
+  // Atraso do áudio (ms): vem do admin; cada pessoa pode ajustar no aparelho (fica salvo por vídeo).
+  const [audioDelay, setAudioDelay] = useState(props.audioDelayMs ?? 0);
+  const [mseReady, setMseReady] = useState(false);
+  const [audioNote, setAudioNote] = useState<string | null>(null);
+  const audioCtxRef = useRef<AudioContext | null>(null);
+  const delayNodeRef = useRef<DelayNode | null>(null);
+  const delayKey = `cb:adelay:${episodeId ?? titleId}`;
   const [showUI, setShowUI] = useState(true);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -224,6 +236,61 @@ export function Player(props: PlayerProps) {
     };
   }, [titleId, episodeId]);
 
+  // ---------- atraso do áudio (só HLS pelo hls.js, que é do mesmo domínio e permite o Web Audio) ----------
+  useEffect(() => {
+    const t = window.setTimeout(() => {
+      try {
+        const saved = localStorage.getItem(delayKey);
+        if (saved !== null && Number.isFinite(Number(saved))) setAudioDelay(Math.max(0, Math.min(3000, Number(saved))));
+      } catch {
+        /* sem armazenamento: usa o valor do admin */
+      }
+    }, 0);
+    return () => window.clearTimeout(t);
+  }, [delayKey]);
+
+  useEffect(() => {
+    const v = videoRef.current;
+    if (!v || !mseReady || format !== "hls") return;
+    if (audioDelay <= 0 && !delayNodeRef.current) return;
+    if (!audioCtxRef.current) {
+      try {
+        const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+        if (!AC) return;
+        const ctx = new AC();
+        const source = ctx.createMediaElementSource(v);
+        const node = ctx.createDelay(3);
+        source.connect(node);
+        node.connect(ctx.destination);
+        audioCtxRef.current = ctx;
+        delayNodeRef.current = node;
+      } catch {
+        return;
+      }
+    }
+    if (delayNodeRef.current) delayNodeRef.current.delayTime.value = audioDelay / 1000;
+    const resume = () => void audioCtxRef.current?.resume().catch(() => undefined);
+    resume();
+    v.addEventListener("play", resume);
+    // O navegador pode manter o áudio pausado até o primeiro toque ou tecla: retoma nesse momento.
+    document.addEventListener("pointerdown", resume);
+    document.addEventListener("keydown", resume);
+    return () => {
+      v.removeEventListener("play", resume);
+      document.removeEventListener("pointerdown", resume);
+      document.removeEventListener("keydown", resume);
+    };
+  }, [audioDelay, mseReady, format]);
+
+  useEffect(
+    () => () => {
+      void audioCtxRef.current?.close().catch(() => undefined);
+      audioCtxRef.current = null;
+      delayNodeRef.current = null;
+    },
+    [],
+  );
+
   // ---------- fonte do vídeo (MP4 direto ou HLS) ----------
   useEffect(() => {
     const v = videoRef.current;
@@ -256,6 +323,7 @@ export function Player(props: PlayerProps) {
             }
           });
           setLevels(list.sort((a, b) => parseInt(b.label) - parseInt(a.label)));
+          setMseReady(true);
         });
         const refreshSubs = () => {
           setSubs(instance.subtitleTracks.map((t, i) => ({ index: i, label: t.name || t.lang || `Legenda ${i + 1}` })));
@@ -574,6 +642,11 @@ export function Player(props: PlayerProps) {
         className={cn("h-full w-full", fit === "contain" ? "object-contain" : "object-cover", fit === "zoom" && "scale-[1.3]")}
       />
 
+      {audioNote && (
+        <div role="status" className="absolute left-1/2 top-16 z-30 -translate-x-1/2 rounded-full bg-black/80 px-4 py-2 text-xs text-white">
+          {audioNote}
+        </div>
+      )}
       {/* área de toque: alterna os controles; toque duplo nas laterais avança ou volta 10s */}
       <div className="absolute inset-0" onClick={onSurfaceClick} aria-hidden />
 
@@ -809,6 +882,54 @@ export function Player(props: PlayerProps) {
                 </MenuList>
               )}
             </div>
+            {format === "hls" && mseReady && (
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={() => setMenu((m) => (m === "audio" ? null : "audio"))}
+                  aria-label="Sincronizar áudio"
+                  aria-expanded={menu === "audio"}
+                  className="flex h-10 items-center gap-1 rounded-full px-3 text-xs hover:bg-white/10"
+                >
+                  <Headphones size={18} /> {audioDelay > 0 ? `+${(audioDelay / 1000).toFixed(1)}s` : ""}
+                </button>
+                {menu === "audio" && (
+                  <MenuList>
+                    <li className="max-w-52 px-3 pb-1 text-[11px] text-zinc-400">Se o som vem ANTES da imagem, atrase o áudio:</li>
+                    {AUDIO_DELAYS.map((d) => (
+                      <MenuItem
+                        key={d}
+                        active={d === audioDelay}
+                        onClick={() => {
+                          setAudioDelay(d);
+                          try {
+                            localStorage.setItem(delayKey, String(d));
+                          } catch {
+                            /* ignora */
+                          }
+                          setMenu(null);
+                        }}
+                      >
+                        {d === 0 ? "Sem ajuste" : `Atrasar ${(d / 1000).toFixed(1)} s`}
+                      </MenuItem>
+                    ))}
+                    {isAdmin && (
+                      <MenuItem
+                        active={false}
+                        onClick={async () => {
+                          const r = await saveAudioDelay(titleId, episodeId, audioDelay);
+                          setAudioNote(r.ok ? "Ajuste salvo para todos." : "Não foi possível salvar.");
+                          window.setTimeout(() => setAudioNote(null), 3000);
+                          setMenu(null);
+                        }}
+                      >
+                        Salvar este ajuste para todos
+                      </MenuItem>
+                    )}
+                  </MenuList>
+                )}
+              </div>
+            )}
             <div className="relative">
               <button
                 type="button"

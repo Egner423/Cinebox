@@ -6,12 +6,12 @@ import { AdGate } from "@/components/AdGate";
 import { first } from "@/components/CatalogView";
 import { Player } from "@/components/Player";
 import { cookies } from "next/headers";
-import { requireUser } from "@/lib/auth";
+import { getProfile, requireUser } from "@/lib/auth";
 import { createServerSupabase } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "Assistir", robots: { index: false } };
 
-type Ep = { id: string; episode_number: number; name: string; season_number: number };
+type Ep = { id: string; episode_number: number; name: string; season_number: number; audio_delay_ms: number };
 
 function Notice({ icon, title, text, backHref }: { icon: React.ReactNode; title: string; text: string; backHref: string }) {
   return (
@@ -45,7 +45,7 @@ export default async function WatchPage(props: PageProps<"/assistir/[slug]">) {
 
   const { data: title, error } = await sb
     .from("titles")
-    .select("id, slug, kind, title, seasons(id, season_number, episodes(id, episode_number, name))")
+    .select("id, slug, kind, title, audio_delay_ms, seasons(id, season_number, episodes(id, episode_number, name, audio_delay_ms))")
     .eq("slug", slug)
     .order("season_number", { referencedTable: "seasons", ascending: true })
     .order("episode_number", { referencedTable: "seasons.episodes", ascending: true })
@@ -58,7 +58,8 @@ export default async function WatchPage(props: PageProps<"/assistir/[slug]">) {
     slug: string;
     kind: "movie" | "series";
     title: string;
-    seasons: Array<{ season_number: number; episodes: Array<{ id: string; episode_number: number; name: string }> }>;
+    audio_delay_ms: number;
+    seasons: Array<{ season_number: number; episodes: Array<{ id: string; episode_number: number; name: string; audio_delay_ms: number }> }>;
   };
   const episodes: Ep[] = (raw.seasons ?? []).flatMap((s) =>
     s.episodes.map((e) => ({ ...e, season_number: s.season_number })),
@@ -169,6 +170,8 @@ export default async function WatchPage(props: PageProps<"/assistir/[slug]">) {
       nextHref={next ? `/assistir/${raw.slug}?ep=${next.id}` : null}
       nextEpisodeId={next?.id ?? null}
       nextLabel={next ? `T${next.season_number} E${next.episode_number} · ${next.name}` : null}
+      audioDelayMs={(current ? current.audio_delay_ms : raw.audio_delay_ms) ?? 0}
+      isAdmin={(await getProfile())?.role === "admin"}
     />
   );
 }
