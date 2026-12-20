@@ -34,6 +34,15 @@ export default async function SettingsPage({ searchParams }: PageProps<"/admin/c
             <input name="maintenance_message" defaultValue={v("maintenance_message")} maxLength={300} className={inputCls} />
           </Field>
         </Card>
+        <Card className="space-y-2">
+          <label className="flex items-center gap-3 text-sm">
+            <input type="checkbox" name="update_required" defaultChecked={v("update_required") !== "false"} className="h-5 w-5 accent-amber-500" />
+            Atualização do app obrigatória
+          </label>
+          <p className="text-xs text-zinc-500">
+            Ligado: quando sai um APK novo, quem está com a versão antiga fica com o app bloqueado até instalar a nova. Desligue só se precisar liberar o uso temporariamente (por exemplo, se o download estiver com problema).
+          </p>
+        </Card>
         <Card className="space-y-4">
           <Field
             label="Chave Pix"

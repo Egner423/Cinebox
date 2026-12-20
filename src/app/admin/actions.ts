@@ -619,6 +619,7 @@ export async function saveSettings(formData: FormData) {
     { key: "support_contact", value: str(formData.get("support_contact")).slice(0, 200), is_public: true },
     { key: "maintenance_on", value: str(formData.get("maintenance_on")) === "on" ? "true" : "false", is_public: true },
     { key: "maintenance_message", value: str(formData.get("maintenance_message")).slice(0, 300), is_public: true },
+    { key: "update_required", value: str(formData.get("update_required")) === "on" ? "true" : "false", is_public: true },
     { key: "pix_key", value: str(formData.get("pix_key")).slice(0, 140), is_public: false },
     { key: "payment_instructions", value: str(formData.get("payment_instructions")).slice(0, 3000), is_public: false },
   ];
