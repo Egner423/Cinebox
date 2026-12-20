@@ -50,13 +50,16 @@ export function TvSidebar() {
         }
         return;
       }
-      if (e.key !== "ArrowLeft") return;
+      const dir = e.key === "ArrowLeft" ? "left" : e.key === "ArrowUp" ? "up" : e.key === "ArrowDown" ? "down" : null;
+      if (!dir) return;
       const main = document.querySelector("main") as HTMLElement | null;
       if (!main || !cur || !main.contains(cur)) return;
-      if (moveFocus(main, "left")) {
+      // Dentro do conteúdo, cima/baixo/esquerda andam só entre os títulos (nunca pulam para o logo ou o menu).
+      if (moveFocus(main, dir)) {
         e.preventDefault();
         return;
       }
+      if (dir !== "left") return; // sem nada acima/abaixo: deixa o comportamento normal (ex.: ir para a busca)
       e.preventDefault();
       setOpen(true);
     };

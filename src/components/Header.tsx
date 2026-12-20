@@ -26,6 +26,12 @@ export function Header() {
   const [scrolled, setScrolled] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [query, setQuery] = useState("");
+  const [tv, setTv] = useState(false);
+
+  useEffect(() => {
+    const t = window.setTimeout(() => setTv(document.documentElement.hasAttribute("data-tv")), 0);
+    return () => window.clearTimeout(t);
+  }, []);
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 24);
@@ -55,7 +61,10 @@ export function Header() {
       )}
     >
       <div className="mx-auto flex h-16 max-w-[1500px] items-center gap-6 px-4 sm:px-6 lg:px-10">
-        <Logo />
+        {/* Na TV o logo não recebe foco do controle (é só enfeite). */}
+        <span inert={tv}>
+          <Logo />
+        </span>
         <nav className="hidden items-center gap-1 md:flex" aria-label="Principal">
           {LINKS.map((l) => {
             const active = l.href === "/" ? pathname === "/" : pathname.startsWith(l.href);
