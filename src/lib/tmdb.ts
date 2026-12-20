@@ -75,9 +75,65 @@ export type TmdbSeason = {
   episodes: { episode_number: number; name: string; synopsis: string | null; duration_minutes: number | null; still: string | null }[];
 };
 
+const todayIso = () => new Date().toISOString().slice(0, 10);
+
+/**
+ * Alguns animes vêm no TMDB com todos os episódios numa temporada só (ordem "absoluta").
+ * O TMDB também guarda "grupos de episódios" com a divisão real em temporadas (tipo TV, Produção ou DVD).
+ * Se houver um grupo que divide em MAIS temporadas e cobre praticamente os mesmos episódios, usamos ele.
+ */
+async function seasonsFromEpisodeGroup(token: string, id: number, defaultSeasons: number, defaultEpisodes: number): Promise<TmdbSeason[] | null> {
+  const list = await tmdbGet<{ results?: Array<{ id: string; type: number; episode_count: number; group_count: number }> }>(`/tv/${id}/episode_groups`, token);
+  const tol = Math.max(3, Math.round(defaultEpisodes * 0.1));
+  const pref = [7, 6, 3];
+  const cands = (list.results ?? [])
+    .filter((g) => pref.includes(g.type) && g.group_count > defaultSeasons && Math.abs(g.episode_count - defaultEpisodes) <= tol)
+    .sort((x, y) => pref.indexOf(x.type) - pref.indexOf(y.type) || Math.abs(x.episode_count - defaultEpisodes) - Math.abs(y.episode_count - defaultEpisodes));
+  if (cands.length === 0) return null;
+  const detail = await tmdbGet<{
+    groups?: Array<{ name?: string; order?: number; episodes?: Array<Record<string, unknown>> }>;
+  }>(`/tv/episode_group/${cands[0].id}?language=pt-BR`, token);
+  const today = todayIso();
+  const groups = (detail.groups ?? [])
+    .filter((g) => (g.order ?? 1) !== 0 && !/special|especia/i.test(g.name ?? ""))
+    .sort((x, y) => (x.order ?? 0) - (y.order ?? 0));
+  if (groups.length <= defaultSeasons) return null;
+  const out: TmdbSeason[] = [];
+  groups.forEach((g, gi) => {
+    const eps = [...(g.episodes ?? [])].sort((x, y) => Number(x.order ?? 0) - Number(y.order ?? 0));
+    const episodes = eps
+      .map((e, i) => ({ e, num: i + 1 }))
+      .filter(({ e }) => typeof e.air_date === "string" && e.air_date && e.air_date <= today)
+      .map(({ e, num }) => ({
+        episode_number: num,
+        name: String(e.name ?? "").trim().slice(0, 200) || `Episódio ${num}`,
+        synopsis: String(e.overview ?? "").trim().slice(0, 5000) || null,
+        duration_minutes: Number(e.runtime) > 0 ? Math.round(Number(e.runtime)) : null,
+        still: (e.still_path as string | null) ?? null,
+      }));
+    const raw = (g.name ?? "").trim();
+    const generic = !raw || /^(season|temporada)\s*\d+$/i.test(raw);
+    out.push({ season_number: gi + 1, name: generic ? `Temporada ${gi + 1}` : raw.slice(0, 100), episodes });
+  });
+  const result = out.filter((x) => x.episodes.length > 0);
+  return result.length > defaultSeasons ? result : null;
+}
+
 /** Temporadas e episódios já lançados de uma série (sem a temporada 0, "Especiais"). */
 export async function getSeriesSeasons(token: string, id: number): Promise<TmdbSeason[]> {
-  const show = await tmdbGet<{ seasons?: Array<{ season_number: number }> }>(`/tv/${id}?language=pt-BR`, token);
+  const show = await tmdbGet<{ seasons?: Array<{ season_number: number; episode_count?: number }> }>(`/tv/${id}?language=pt-BR`, token);
+  const real = (show.seasons ?? []).filter((x) => Number.isInteger(x.season_number) && x.season_number >= 1);
+  try {
+    const grouped = await seasonsFromEpisodeGroup(
+      token,
+      id,
+      real.length,
+      real.reduce((n, x) => n + (x.episode_count ?? 0), 0),
+    );
+    if (grouped) return grouped;
+  } catch {
+    /* sem grupos: segue com as temporadas padrão do TMDB */
+  }
   const numbers = (show.seasons ?? []).map((x) => x.season_number).filter((n) => Number.isInteger(n) && n >= 1);
   const today = new Date().toISOString().slice(0, 10);
   const out = await Promise.all(
