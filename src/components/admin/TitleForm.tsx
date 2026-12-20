@@ -55,8 +55,8 @@ export function TitleForm({
     setTmdbMsg(null);
     setSearching(true);
     try {
-      // Anime: procura séries e filmes juntos (séries primeiro).
-      const kinds: Array<"series" | "movie"> = f.is_anime ? ["series", "movie"] : [f.kind];
+      // Procura séries e filmes juntos (séries primeiro); ao escolher, o tipo é ajustado sozinho.
+      const kinds: Array<"series" | "movie"> = ["series", "movie"];
       const all: Hit[] = [];
       for (const k of kinds) {
         const res = await fetch(`/api/admin/tmdb?kind=${k}&q=${encodeURIComponent(q)}`);
@@ -152,7 +152,7 @@ export function TitleForm({
         <Card>
           <p className="mb-2 text-sm font-semibold text-gold-300">Buscar no TMDB (opcional)</p>
           <div className="flex gap-2">
-            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={f.is_anime ? "Nome do anime" : "Nome do filme ou série"} className={inputCls} />
+            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Nome do filme, série ou anime" className={inputCls} />
             <button type="button" onClick={searchTmdb} disabled={searching || q.trim().length < 2} className={btnGhost}>
               {searching ? <Loader2 size={16} className="animate-spin" /> : <Search size={16} />} Buscar
             </button>
@@ -160,11 +160,11 @@ export function TitleForm({
           {hits.length > 0 && (
             <ul className="mt-3 divide-y divide-white/5 rounded-xl border border-white/10">
               {hits.map((h) => (
-                <li key={h.id}>
+                <li key={`${h.kind}-${h.id}`}>
                   <button type="button" onClick={() => importTmdb(h.id, h.kind)} className="flex w-full justify-between px-3 py-2 text-left text-sm hover:bg-white/5">
                     <span>
                       {h.title}
-                      {f.is_anime && <span className="ml-2 rounded bg-white/10 px-1.5 py-0.5 text-[10px] text-zinc-300">{h.kind === "series" ? "Série" : "Filme"}</span>}
+                      <span className="ml-2 rounded bg-white/10 px-1.5 py-0.5 text-[10px] text-zinc-300">{h.kind === "series" ? "Série" : "Filme"}</span>
                     </span>
                     <span className="text-zinc-500">{h.year ?? "—"}</span>
                   </button>
