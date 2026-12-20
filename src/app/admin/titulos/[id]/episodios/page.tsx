@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { first } from "@/components/CatalogView";
 import { BulkEpisodeUpload } from "@/components/admin/BulkEpisodeUpload";
+import { MatchEpisodeUpload, type MatchEpisode } from "@/components/admin/MatchEpisodeUpload";
 import { SyncTmdbButton } from "@/components/admin/SyncTmdbButton";
 import { EpisodeVideoFields } from "@/components/admin/EpisodeVideoFields";
 import { bunnyEnabled } from "@/lib/bunny";
@@ -41,6 +42,10 @@ export default async function EpisodesPage({ params, searchParams }: PageProps<"
     ? await sb.from("video_sources").select("episode_id, url, format").in("episode_id", epIds)
     : { data: [] };
   const vid = new Map((vids ?? []).map((v) => [v.episode_id, v]));
+  const seasonNo = new Map((seasons ?? []).map((s) => [s.id, s.season_number]));
+  const matchEps: MatchEpisode[] = (eps ?? [])
+    .map((e) => ({ id: e.id, season: seasonNo.get(e.season_id) ?? 0, number: e.episode_number, name: e.name, hasVideo: vid.has(e.id) }))
+    .sort((x, y) => x.season - y.season || x.number - y.number);
   const nextSeason = Math.max(0, ...(seasons ?? []).map((s) => s.season_number)) + 1;
 
   return (
@@ -55,6 +60,7 @@ export default async function EpisodesPage({ params, searchParams }: PageProps<"
       />
       <Flash ok={first(sp.ok)} error={first(sp.erro)} />
       {process.env.TMDB_ACCESS_TOKEN && <SyncTmdbButton titleId={id} />}
+      {bunnyEnabled() && matchEps.length > 0 && <MatchEpisodeUpload titleId={id} episodes={matchEps} />}
 
       <Card className="mb-6">
         <form action={saveSeason} className="flex flex-wrap items-end gap-3">
