@@ -170,6 +170,99 @@ html[data-tv] header form input:focus {
   width: 10rem;
 }
 
+/* ── TV: menu lateral, telas largas e cartões grandes ── */
+.tv-sidebar {
+  display: none;
+}
+html[data-tv] .tv-sidebar {
+  display: flex;
+  position: fixed;
+  inset: 0 auto 0 0;
+  z-index: 60;
+  width: 5.25rem;
+  flex-direction: column;
+  justify-content: center;
+  background: linear-gradient(90deg, rgba(5, 5, 5, 0.97) 70%, rgba(5, 5, 5, 0));
+  transition: width 0.2s ease;
+  padding-left: 1rem;
+}
+html[data-tv] .tv-sidebar:focus-within {
+  width: 17rem;
+  background: linear-gradient(90deg, #050505 75%, rgba(5, 5, 5, 0));
+}
+html[data-tv] .tv-sidebar ul {
+  display: grid;
+  gap: 0.35rem;
+}
+html[data-tv] .tv-side-link {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  width: 100%;
+  padding: 0.75rem 0.9rem;
+  border-radius: 999px;
+  color: #a1a1aa;
+  white-space: nowrap;
+  overflow: hidden;
+}
+html[data-tv] .tv-side-link span {
+  opacity: 0;
+  transition: opacity 0.15s ease;
+  font-size: 1.05rem;
+}
+html[data-tv] .tv-sidebar:focus-within .tv-side-link span {
+  opacity: 1;
+}
+html[data-tv] .tv-side-link.is-active {
+  color: #e8c266;
+}
+html[data-tv] .tv-side-link:focus {
+  outline: none !important;
+  background: #e8c266;
+  color: #000;
+}
+/* O conteúdo deixa espaço para o menu e usa margens de segurança nas bordas da TV. */
+html[data-tv] body {
+  padding-left: 5.25rem;
+  padding-right: 1.5vw;
+}
+html[data-tv] header {
+  left: 5.25rem !important;
+}
+html[data-tv] header nav[aria-label="Principal"] {
+  display: none !important;
+}
+html[data-tv] .tv-hide {
+  display: none !important;
+}
+html[data-tv] ul.snap-x > li {
+  width: 11.5rem !important;
+}
+html[data-tv] section h2 {
+  font-size: 1.6rem;
+}
+html[data-tv] ul.snap-x {
+  gap: 1.25rem;
+}
+html[data-tv] section[aria-roledescription="carrossel"] {
+  height: 72vh !important;
+  min-height: 0 !important;
+}
+html[data-tv] section[aria-roledescription="carrossel"] h1 {
+  font-size: 3.6rem;
+}
+html[data-tv] section[aria-roledescription="carrossel"] a {
+  padding: 0.9rem 2rem;
+  font-size: 1.05rem;
+}
+html[data-tv] .tv-side-link:focus svg {
+  stroke: #000;
+}
+html[data-tv] footer,
+html[data-tv] #suporte-btn {
+  display: none !important;
+}
+
 /* Carregamento mais leve: placeholder animado atrás das imagens e linhas fora da tela adiadas */
 .img-skeleton {
   background: linear-gradient(110deg, #16161a 30%, #22222a 50%, #16161a 70%);

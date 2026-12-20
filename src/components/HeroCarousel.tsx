@@ -35,6 +35,8 @@ export function HeroCarousel({ items }: { items: HeroData[] }) {
       className="relative h-[78svh] min-h-[460px] w-full overflow-hidden sm:h-[82vh]"
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
+      onFocus={() => setPaused(true)}
+      onBlur={() => setPaused(false)}
       onTouchStart={(e) => (touchX.current = e.touches[0].clientX)}
       onTouchEnd={onTouchEnd}
       aria-roledescription="carrossel"

@@ -17,6 +17,7 @@ import { supabaseUrl } from "@/lib/env";
 import { TV_INIT_SCRIPT } from "@/lib/tv";
 import { Splash, SPLASH_SCRIPT } from "@/components/Splash";
 import { WatchedProvider } from "@/components/WatchedProvider";
+import { TvSidebar } from "@/components/TvSidebar";
 import { OfflineSync } from "@/components/OfflineSync";
 import { UpdateNotice } from "@/components/UpdateNotice";
 
@@ -55,6 +56,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           <div className="flex-1 pb-20 md:pb-0">{children}</div>
           <Footer />
           <BottomNav />
+          <TvSidebar />
           <RecoveryRedirect />
           <DeviceGate />
           <UpdateNotice />
