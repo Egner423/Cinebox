@@ -10,6 +10,9 @@ import androidx.activity.OnBackPressedCallback;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import com.getcapacitor.BridgeActivity;
+import com.getcapacitor.BridgeWebViewClient;
+import android.webkit.WebResourceError;
+import android.webkit.WebResourceRequest;
 
 public class MainActivity extends BridgeActivity {
     private long lastBackAt = 0;
@@ -21,7 +24,24 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(NewTitlesPlugin.class);
         registerPlugin(BgUploadPlugin.class);
         registerPlugin(CastPlugin.class);
+        registerPlugin(OfflinePlugin.class);
         super.onCreate(savedInstanceState);
+
+        // Downloads offline: página local que toca os vídeos baixados (também aparece quando não há internet).
+        if (getBridge() != null) {
+            final WebView ow = getBridge().getWebView();
+            ow.addJavascriptInterface(new OfflinePlugin.Js(getApplicationContext()), "CBOffline");
+            getBridge().setWebViewClient(new BridgeWebViewClient(getBridge()) {
+                @Override
+                public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
+                    super.onReceivedError(view, request, error);
+                    if (request.isForMainFrame() && request.getUrl().getScheme() != null && request.getUrl().getScheme().startsWith("http")) {
+                        String origin = request.getUrl().getScheme() + "://" + request.getUrl().getHost() + "/";
+                        view.loadUrl("file:///android_asset/public/offline.html?back=" + Uri.encode(origin));
+                    }
+                }
+            });
+        }
 
         // Botão voltar: volta uma tela; na tela inicial pede para tocar de novo para sair (não fecha por engano).
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {

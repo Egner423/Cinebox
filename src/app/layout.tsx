@@ -17,6 +17,7 @@ import { supabaseUrl } from "@/lib/env";
 import { TV_INIT_SCRIPT } from "@/lib/tv";
 import { Splash, SPLASH_SCRIPT } from "@/components/Splash";
 import { WatchedProvider } from "@/components/WatchedProvider";
+import { OfflineSync } from "@/components/OfflineSync";
 import { UpdateNotice } from "@/components/UpdateNotice";
 
 const siteUrl =
@@ -57,6 +58,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           <RecoveryRedirect />
           <DeviceGate />
           <UpdateNotice />
+          <OfflineSync />
           <PrivateDnsGate />
           <PremiumNotice />
           <ConnectionCheck supabaseOrigin={supabaseUrl()} bunnyHost={bunnyConfig()?.cdnHost ?? null} />

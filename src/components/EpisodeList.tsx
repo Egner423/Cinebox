@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { Play } from "lucide-react";
 import type { EpisodeRow, SeasonRow } from "@/lib/database.types";
+import { DownloadButton } from "@/components/DownloadButton";
 import { WatchedTag, WatchedToggle } from "@/components/WatchedMark";
 import { cn, formatDuration } from "@/lib/utils";
 
@@ -87,6 +88,7 @@ export function EpisodeList({
               ) : (
                 <div className={cn(cls, "min-w-0 flex-1 opacity-70")}>{body}</div>
               )}
+              {playable && <DownloadButton titleId={season.title_id} episodeId={ep.id} compact />}
               <WatchedToggle titleId={season.title_id} episodeId={ep.id} compact />
             </li>
           );

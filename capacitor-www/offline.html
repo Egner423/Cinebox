@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>CINEBOX · Downloads</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:#050505;color:#fff;font-family:system-ui,sans-serif;min-height:100vh}
+header{padding:18px 16px 8px}
+h1{margin:0;font-size:22px;color:#e6c35c;letter-spacing:.04em}
+p.sub{margin:6px 0 0;color:#a1a1aa;font-size:14px}
+.list{padding:8px 16px 40px;display:grid;gap:10px}
+.card{border:1px solid #3f3f46;border-radius:14px;padding:12px;background:#0d0d0d}
+.card b{display:block;font-size:15px}
+.card span{color:#a1a1aa;font-size:12px}
+.row{display:flex;gap:8px;margin-top:10px}
+button{font:inherit;border-radius:999px;padding:10px 16px;border:1px solid #c9a227;background:transparent;color:#e6c35c;cursor:pointer}
+button.main{background:#c9a227;color:#000;font-weight:600}
+button.del{border-color:#52525b;color:#a1a1aa}
+.bar{display:flex;gap:8px;padding:0 16px 8px;flex-wrap:wrap}
+#player{position:fixed;inset:0;background:#000;display:none;flex-direction:column}
+#player video{flex:1;width:100%;min-height:0;background:#000}
+#top{position:absolute;top:0;left:0;right:0;padding:10px;display:flex;gap:8px;align-items:center;background:linear-gradient(#000a,#0000);z-index:2}
+#err{color:#fca5a5;padding:16px;text-align:center;display:none}
+.empty{color:#a1a1aa;text-align:center;padding:40px 16px}
+</style>
+</head>
+<body>
+<header>
+  <h1>CINEBOX</h1>
+  <p class="sub" id="sub">Seus downloads</p>
+</header>
+<div class="bar">
+  <button class="main" id="retry">Voltar ao app</button>
+</div>
+<div class="list" id="list"></div>
+<div id="player">
+  <div id="top"><button id="close">← Voltar</button><span id="ptitle" style="font-size:14px"></span></div>
+  <video id="v" controls playsinline></video>
+  <div id="err"></div>
+</div>
+<script src="hls.min.js"></script>
+<script>
+(function(){
+  var q = new URLSearchParams(location.search);
+  var back = q.get('back') || '';
+  var api = window.CBOffline;
+  var hls = null;
+  var $ = function(i){return document.getElementById(i)};
+  function size(b){ return b>1e9 ? (b/1e9).toFixed(1)+' GB' : Math.round(b/1e6)+' MB'; }
+  function days(ms){ var d=Math.ceil((ms-Date.now())/86400000); return d<=1?'vence hoje':'vence em '+d+' dias'; }
+  function goBack(){ if(back) location.href = back; }
+  $('retry').onclick = goBack;
+  if(!back) $('retry').style.display='none';
+  if(!navigator.onLine) $('sub').textContent='Sem conexão com a internet. Você pode assistir ao que baixou.';
+
+  function render(){
+    var items=[]; try{ items = JSON.parse(api.list()); }catch(e){}
+    items = items.filter(function(i){return i.state==='done'});
+    var el=$('list'); el.innerHTML='';
+    if(!items.length){ el.innerHTML='<div class="empty">Nenhum download pronto neste aparelho.</div>'; return; }
+    items.forEach(function(it){
+      var c=document.createElement('div'); c.className='card';
+      c.innerHTML='<b></b><span></span><div class="row"><button class="main">Assistir</button><button class="del">Apagar</button></div>';
+      c.querySelector('b').textContent=it.title+(it.subtitle?' · '+it.subtitle:'');
+      c.querySelector('span').textContent=size(it.bytes||0)+' · '+days(it.expiresAt);
+      c.querySelector('.main').onclick=function(){ play(it); };
+      c.querySelector('.del').onclick=function(){ if(confirm('Apagar este download?')){ api.remove(it.id); render(); } };
+      el.appendChild(c);
+    });
+  }
+
+  function play(it){
+    var url = api.playUrl(it.id);
+    var err=$('err'); err.style.display='none';
+    $('player').style.display='flex'; $('ptitle').textContent=it.title+(it.subtitle?' · '+it.subtitle:'');
+    var v=$('v');
+    if(!url){ err.textContent='Este download venceu ou não está disponível. Baixe de novo.'; err.style.display='block'; return; }
+    if(hls){ hls.destroy(); hls=null; }
+    if(window.Hls && Hls.isSupported()){
+      hls=new Hls({enableWorker:false});
+      hls.on(Hls.Events.ERROR,function(_,d){ if(d.fatal){ err.textContent='Não foi possível tocar este download.'; err.style.display='block'; } });
+      hls.loadSource(url); hls.attachMedia(v);
+      hls.on(Hls.Events.MANIFEST_PARSED,function(){ v.play().catch(function(){}); });
+    } else { v.src=url; v.play().catch(function(){}); }
+  }
+  $('close').onclick=function(){
+    var v=$('v'); v.pause(); if(hls){hls.destroy();hls=null;} v.removeAttribute('src'); v.load();
+    $('player').style.display='none';
+    if(q.get('play')){ goBack(); }
+  };
+  window.addEventListener('online',function(){ $('sub').textContent='Seus downloads'; });
+  render();
+  var p=q.get('play');
+  if(p){ try{ JSON.parse(api.list()).forEach(function(i){ if(i.id===p) play(i); }); }catch(e){} }
+})();
+</script>
+</body>
+</html>

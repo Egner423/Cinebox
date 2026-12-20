@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { Clock, Play } from "lucide-react";
 import { WatchedToggle } from "@/components/WatchedMark";
 import { EpisodeList } from "@/components/EpisodeList";
+import { DownloadButton } from "@/components/DownloadButton";
 import { MyListButton } from "@/components/MyListButton";
 import { ReactionButtons } from "@/components/ReactionButtons";
 import { TitleRow } from "@/components/TitleRow";
@@ -115,6 +116,7 @@ export default async function TitlePage(props: PageProps<"/titulo/[slug]">) {
                   Em breve
                 </span>
               )}
+              {t.has_video && !isSeries && <DownloadButton titleId={t.id} />}
               <MyListButton titleId={t.id} />
               {!isSeries && <WatchedToggle titleId={t.id} />}
               <ReactionButtons titleId={t.id} slug={t.slug} />

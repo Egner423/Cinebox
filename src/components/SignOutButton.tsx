@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2, LogOut } from "lucide-react";
 import { getBrowserClient } from "@/lib/supabase/browser";
+import { offlineAvailable, offlineClearAll } from "@/lib/offline";
 
 export function SignOutButton() {
   const router = useRouter();
@@ -11,6 +12,11 @@ export function SignOutButton() {
 
   async function signOut() {
     setBusy(true);
+    try {
+      if (offlineAvailable()) await offlineClearAll();
+    } catch {
+      /* sem app */
+    }
     await getBrowserClient().auth.signOut();
     router.push("/");
     router.refresh();
