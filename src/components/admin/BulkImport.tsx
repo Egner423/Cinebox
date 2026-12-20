@@ -56,7 +56,7 @@ export function BulkImport() {
         </div>
         <label className="flex items-center gap-3 text-sm">
           <input type="checkbox" checked={anime} onChange={(e) => setAnime(e.target.checked)} className="size-5 accent-[#d4af37]" />
-          Marcar como anime (vai para a aba Animes)
+          Marcar como anime (vai para a aba Animes; escolha acima Filmes ou Séries, conforme o anime)
         </label>
         <textarea
           value={text}

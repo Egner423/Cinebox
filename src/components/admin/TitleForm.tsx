@@ -10,11 +10,11 @@ import { VideoUploader } from "@/components/admin/VideoUploader";
 import { useUploadQueue } from "@/components/admin/UploadQueue";
 import { ImageUploader } from "@/components/admin/ImageUploader";
 import { Card, Field, btnGhost, btnGold, inputCls } from "@/components/admin/ui";
-import { saveTitle, type TitleInput } from "@/app/admin/actions";
+import { saveTitle, syncSeriesFromTmdb, type TitleInput } from "@/app/admin/actions";
 import { slugify } from "@/lib/utils";
 
 type Cat = { id: string; name: string };
-type Hit = { id: number; title: string; year: string | null; poster: string | null };
+type Hit = { id: number; title: string; year: string | null; poster: string | null; kind: "movie" | "series" };
 
 export type TitleFormInitial = Omit<TitleInput, "release_year" | "duration_minutes"> & {
   release_year: number | null;
@@ -55,11 +55,17 @@ export function TitleForm({
     setTmdbMsg(null);
     setSearching(true);
     try {
-      const res = await fetch(`/api/admin/tmdb?kind=${f.kind}&q=${encodeURIComponent(q)}`);
-      const j = await res.json();
-      if (!res.ok) throw new Error(j.error ?? "Falha na busca.");
-      setHits(j.results);
-      if (j.results.length === 0) setTmdbMsg("Nada encontrado.");
+      // Anime: procura séries e filmes juntos (séries primeiro).
+      const kinds: Array<"series" | "movie"> = f.is_anime ? ["series", "movie"] : [f.kind];
+      const all: Hit[] = [];
+      for (const k of kinds) {
+        const res = await fetch(`/api/admin/tmdb?kind=${k}&q=${encodeURIComponent(q)}`);
+        const j = await res.json();
+        if (!res.ok) throw new Error(j.error ?? "Falha na busca.");
+        all.push(...(j.results as Omit<Hit, "kind">[]).map((r) => ({ ...r, kind: k })));
+      }
+      setHits(all);
+      if (all.length === 0) setTmdbMsg("Nada encontrado.");
     } catch (e) {
       setTmdbMsg(e instanceof Error ? e.message : "Falha na busca.");
     } finally {
@@ -67,10 +73,10 @@ export function TitleForm({
     }
   }
 
-  async function importTmdb(id: number) {
+  async function importTmdb(id: number, kind: "movie" | "series") {
     setTmdbMsg(null);
     try {
-      const res = await fetch(`/api/admin/tmdb?kind=${f.kind}&id=${id}`);
+      const res = await fetch(`/api/admin/tmdb?kind=${kind}&id=${id}`);
       const j = await res.json();
       if (!res.ok) throw new Error(j.error ?? "Falha ao importar.");
       const genreIds = categories
@@ -78,6 +84,7 @@ export function TitleForm({
         .map((c) => c.id);
       setF((s) => ({
         ...s,
+        kind: isNew ? kind : s.kind,
         title: j.title || s.title,
         slug: slugTouched ? s.slug : slugify(j.title || s.title),
         synopsis: j.synopsis || s.synopsis,
@@ -89,7 +96,7 @@ export function TitleForm({
         category_ids: Array.from(new Set([...s.category_ids, ...genreIds])),
       }));
       setHits([]);
-      setTmdbMsg("Dados importados. Revise e salve. (Gêneros só entram se já existir categoria com o mesmo nome.)");
+      setTmdbMsg((isNew && kind === "series" ? "Ao salvar, todas as temporadas e episódios também são importados. " : "") + "Dados importados. Revise e salve. (Gêneros só entram se já existir categoria com o mesmo nome.)");
     } catch (e) {
       setTmdbMsg(e instanceof Error ? e.message : "Falha ao importar.");
     }
@@ -125,7 +132,14 @@ export function TitleForm({
     start(async () => {
       const res = await saveTitle(f);
       if (res.ok) {
-        setMsg({ ok: true, text: res.message ?? "Salvo." });
+        let extra = "";
+        if (isNew && f.kind === "series" && f.tmdb_id) {
+          const r = await syncSeriesFromTmdb(f.id);
+          extra = r.ok
+            ? ` Importadas ${r.seasonsAdded} temporada(s) e ${r.episodesAdded} episódio(s).`
+            : ` Não consegui importar as temporadas agora (${r.error}) — use o botão "Completar temporadas e episódios com o TMDB" na edição.`;
+        }
+        setMsg({ ok: true, text: (res.message ?? "Salvo.") + extra });
         if (isNew) router.replace(`/admin/titulos/${f.id}`);
         else router.refresh();
       } else setMsg({ ok: false, text: res.error });
@@ -138,7 +152,7 @@ export function TitleForm({
         <Card>
           <p className="mb-2 text-sm font-semibold text-gold-300">Buscar no TMDB (opcional)</p>
           <div className="flex gap-2">
-            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Nome do filme ou série" className={inputCls} />
+            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={f.is_anime ? "Nome do anime" : "Nome do filme ou série"} className={inputCls} />
             <button type="button" onClick={searchTmdb} disabled={searching || q.trim().length < 2} className={btnGhost}>
               {searching ? <Loader2 size={16} className="animate-spin" /> : <Search size={16} />} Buscar
             </button>
@@ -147,8 +161,11 @@ export function TitleForm({
             <ul className="mt-3 divide-y divide-white/5 rounded-xl border border-white/10">
               {hits.map((h) => (
                 <li key={h.id}>
-                  <button type="button" onClick={() => importTmdb(h.id)} className="flex w-full justify-between px-3 py-2 text-left text-sm hover:bg-white/5">
-                    <span>{h.title}</span>
+                  <button type="button" onClick={() => importTmdb(h.id, h.kind)} className="flex w-full justify-between px-3 py-2 text-left text-sm hover:bg-white/5">
+                    <span>
+                      {h.title}
+                      {f.is_anime && <span className="ml-2 rounded bg-white/10 px-1.5 py-0.5 text-[10px] text-zinc-300">{h.kind === "series" ? "Série" : "Filme"}</span>}
+                    </span>
                     <span className="text-zinc-500">{h.year ?? "—"}</span>
                   </button>
                 </li>
@@ -163,9 +180,20 @@ export function TitleForm({
       <Card className="space-y-4">
         <div className="grid grid-cols-2 gap-3">
           <Field label="Tipo">
-            <select value={f.kind} onChange={(e) => set("kind", e.target.value as "movie" | "series")} disabled={!isNew} className={inputCls}>
+            <select
+              value={f.is_anime ? "anime" : f.kind}
+              onChange={(e) => {
+                const v = e.target.value;
+                if (v === "anime") setF((s) => ({ ...s, is_anime: true, kind: "series" }));
+                else setF((s) => ({ ...s, is_anime: false, kind: v as "movie" | "series" }));
+                setHits([]);
+              }}
+              disabled={!isNew}
+              className={inputCls}
+            >
               <option value="movie">Filme</option>
               <option value="series">Série</option>
+              <option value="anime">Anime</option>
             </select>
           </Field>
           <Field label="Ano">
