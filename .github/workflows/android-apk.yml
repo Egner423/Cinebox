@@ -28,6 +28,12 @@ jobs:
           java-version: 21
       - name: Aceitar licenças do Android SDK (já vem instalado no GitHub)
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+      - name: Usar a chave de assinatura fixa (permite atualizar o app por cima)
+        env:
+          KS: ${{ secrets.CINEBOX_KEYSTORE_B64 }}
+        run: |
+          mkdir -p ~/.android
+          if [ -n "$KS" ]; then echo "$KS" | base64 -d > ~/.android/debug.keystore; else echo "Sem chave fixa: usando a do ambiente"; fi
       - run: npm ci
       - name: Sincronizar projeto Android
         env:
