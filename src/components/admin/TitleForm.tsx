@@ -200,15 +200,15 @@ export function TitleForm({
               value={f.is_anime ? "anime" : f.kind}
               onChange={(e) => {
                 const v = e.target.value;
-                if (v === "anime") setF((s) => ({ ...s, is_anime: true, kind: "series" }));
-                else setF((s) => ({ ...s, is_anime: false, kind: v as "movie" | "series" }));
+                if (v === "anime") setF((s) => ({ ...s, is_anime: true, kind: isNew ? "series" : s.kind }));
+                else setF((s) => ({ ...s, is_anime: false, kind: isNew ? (v as "movie" | "series") : s.kind }));
                 setHits([]);
               }}
-              disabled={!isNew}
               className={inputCls}
             >
-              <option value="movie">Filme</option>
-              <option value="series">Série</option>
+              {/* Título já salvo: não troca filme por série (os episódios dependem disso), só liga/desliga o anime. */}
+              {(isNew || f.kind === "movie") && <option value="movie">Filme</option>}
+              {(isNew || f.kind === "series") && <option value="series">Série</option>}
               <option value="anime">Anime</option>
             </select>
           </Field>
