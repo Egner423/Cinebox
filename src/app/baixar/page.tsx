@@ -22,6 +22,13 @@ export default function BaixarPage() {
       >
         <Download size={20} /> Baixar o app (Android)
       </a>
+      <a
+        href={APK}
+        download
+        className="mt-3 flex items-center justify-center gap-3 rounded-full border border-gold-500/60 px-6 py-4 text-base font-semibold text-gold-300 transition hover:bg-gold-500/10"
+      >
+        <Tv size={20} /> Baixar o app (TV)
+      </a>
 
       <div className="mt-3 flex justify-center">
         <ShareApp />
@@ -39,7 +46,7 @@ export default function BaixarPage() {
             Abra o Downloader e, na barra de endereço, digite: <b className="text-gold-300">cinebox-oficial.vercel.app/baixar</b> e toque em <b>Ir</b>.
           </li>
           <li>
-            Na página, escolha <b>Baixar o app</b> e depois <b>Instalar</b>.
+            Na página, escolha <b>Baixar o app (TV)</b> e depois <b>Instalar</b>.
           </li>
           <li>
             Se a TV pedir, permita instalar apps de fonte desconhecida para o Downloader (é só na primeira vez).
