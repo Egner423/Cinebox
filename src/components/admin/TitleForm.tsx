@@ -85,6 +85,7 @@ export function TitleForm({
       setF((s) => ({
         ...s,
         kind: isNew ? kind : s.kind,
+        is_anime: isNew ? s.is_anime || Boolean(j.is_anime) : s.is_anime,
         title: j.title || s.title,
         slug: slugTouched ? s.slug : slugify(j.title || s.title),
         synopsis: j.synopsis || s.synopsis,
@@ -96,7 +97,7 @@ export function TitleForm({
         category_ids: Array.from(new Set([...s.category_ids, ...genreIds])),
       }));
       setHits([]);
-      setTmdbMsg((isNew && kind === "series" ? "Ao salvar, todas as temporadas e episódios também são importados. " : "") + "Dados importados. Revise e salve. (Gêneros só entram se já existir categoria com o mesmo nome.)");
+      setTmdbMsg((isNew && j.is_anime ? "Detectado como anime: vai para a aba Animes. " : "") + (isNew && kind === "series" ? "Ao salvar, todas as temporadas e episódios também são importados. " : "") + "Dados importados. Revise e salve. (Gêneros só entram se já existir categoria com o mesmo nome.)");
     } catch (e) {
       setTmdbMsg(e instanceof Error ? e.message : "Falha ao importar.");
     }

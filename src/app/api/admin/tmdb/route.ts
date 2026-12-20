@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getProfile } from "@/lib/auth";
+import { isAnime } from "@/lib/tmdb";
 
 /**
  * Busca no TMDB só para o administrador. O token fica no servidor (TMDB_ACCESS_TOKEN)
@@ -49,6 +50,7 @@ export async function GET(request: Request) {
         poster: (d.poster_path as string | null) ?? null,
         backdrop: (d.backdrop_path as string | null) ?? null,
         genres: Array.isArray(d.genres) ? (d.genres as Array<{ name: string }>).map((g) => g.name) : [],
+        is_anime: isAnime(d),
       });
     }
 

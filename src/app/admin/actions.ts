@@ -798,7 +798,7 @@ export async function bulkImportTitles(kind: TmdbKind, text: string, asAnime = f
         tmdb_backdrop_path: d.backdrop,
         is_published: false,
         is_featured: false,
-        is_anime: asAnime === true,
+        is_anime: asAnime === true || d.is_anime,
       });
       if (error) {
         items.push({ line, status: "erro", title: d.title });

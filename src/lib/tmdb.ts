@@ -11,6 +11,7 @@ export type TmdbDetails = {
   poster: string | null;
   backdrop: string | null;
   genres: string[];
+  is_anime: boolean;
 };
 
 const path = (kind: TmdbKind) => (kind === "series" ? "tv" : "movie");
@@ -44,6 +45,13 @@ export async function findBestId(token: string, kind: TmdbKind, name: string, ye
   return typeof id === "number" ? id : null;
 }
 
+/** Anime = animação (gênero 16 do TMDB) de origem japonesa. */
+export function isAnime(d: Record<string, unknown>): boolean {
+  const animation = Array.isArray(d.genres) && (d.genres as Array<{ id?: number }>).some((g) => g.id === 16);
+  const jp = d.original_language === "ja" || (Array.isArray(d.origin_country) && (d.origin_country as string[]).includes("JP"));
+  return animation && jp;
+}
+
 export async function getDetails(token: string, kind: TmdbKind, id: number): Promise<TmdbDetails> {
   const d = await tmdbGet<Record<string, unknown>>(`/${path(kind)}/${id}?language=pt-BR`, token);
   const date = String(d.release_date ?? d.first_air_date ?? "");
@@ -57,6 +65,7 @@ export async function getDetails(token: string, kind: TmdbKind, id: number): Pro
     poster: (d.poster_path as string | null) ?? null,
     backdrop: (d.backdrop_path as string | null) ?? null,
     genres: Array.isArray(d.genres) ? (d.genres as Array<{ name: string }>).map((g) => g.name) : [],
+    is_anime: isAnime(d),
   };
 }
 
