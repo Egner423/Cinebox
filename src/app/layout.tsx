@@ -18,6 +18,7 @@ import { TV_INIT_SCRIPT } from "@/lib/tv";
 import { Splash, SPLASH_SCRIPT } from "@/components/Splash";
 import { WatchedProvider } from "@/components/WatchedProvider";
 import { TvSidebar } from "@/components/TvSidebar";
+import { AppLoginGate } from "@/components/AppLoginGate";
 import { OfflineSync } from "@/components/OfflineSync";
 import { UpdateNotice } from "@/components/UpdateNotice";
 
@@ -61,6 +62,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           <DeviceGate />
           <UpdateNotice />
           <OfflineSync />
+          <AppLoginGate />
           <PrivateDnsGate />
           <PremiumNotice />
           <ConnectionCheck supabaseOrigin={supabaseUrl()} bunnyHost={bunnyConfig()?.cdnHost ?? null} />
