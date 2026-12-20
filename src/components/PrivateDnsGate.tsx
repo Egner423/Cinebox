@@ -1,7 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { usePathname } from "next/navigation";
 import { Loader2, ShieldAlert } from "lucide-react";
+import { getBrowserClient } from "@/lib/supabase/browser";
 
 /**
  * Bloqueio por DNS privado (somente no app Android).
@@ -24,6 +26,37 @@ export function PrivateDnsGate() {
   const [blocked, setBlocked] = useState(false);
   const [busy, setBusy] = useState(false);
   const [stillOn, setStillOn] = useState(false);
+  // Conta administrativa fica livre do bloqueio (a confirmação vem do servidor, pela função de perfil).
+  const [adminId, setAdminId] = useState<string | null>(null);
+  const [roleChecked, setRoleChecked] = useState(false);
+  const pathname = usePathname();
+
+  useEffect(() => {
+    const sb = getBrowserClient();
+    let cancelled = false;
+    const load = async (userId: string | undefined) => {
+      if (!userId) {
+        if (!cancelled) {
+          setAdminId(null);
+          setRoleChecked(true);
+        }
+        return;
+      }
+      const { data } = await sb.from("profiles").select("role").eq("id", userId).maybeSingle();
+      if (!cancelled) {
+        setAdminId(data?.role === "admin" ? userId : null);
+        setRoleChecked(true);
+      }
+    };
+    sb.auth.getSession().then(({ data }) => void load(data.session?.user.id));
+    const { data: sub } = sb.auth.onAuthStateChange((_e, session) => {
+      window.setTimeout(() => void load(session?.user.id), 0);
+    });
+    return () => {
+      cancelled = true;
+      sub.subscription.unsubscribe();
+    };
+  }, []);
 
   const check = useCallback(async (manual = false) => {
     const c = native();
@@ -58,7 +91,9 @@ export function PrivateDnsGate() {
     };
   }, [check]);
 
-  if (!blocked) return null;
+  // A tela de entrada fica livre para o administrador conseguir fazer login; o resto do app continua bloqueado.
+  const onLoginPage = pathname === "/entrar" || pathname.startsWith("/entrar/");
+  if (!blocked || adminId || !roleChecked || onLoginPage) return null;
 
   return (
     <div
