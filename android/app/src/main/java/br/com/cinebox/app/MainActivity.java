@@ -7,6 +7,9 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.widget.Toast;
 import androidx.activity.OnBackPressedCallback;
+import android.os.Handler;
+import android.os.Looper;
+import android.webkit.CookieManager;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import com.getcapacitor.BridgeActivity;
@@ -16,6 +19,48 @@ import android.webkit.WebResourceRequest;
 
 public class MainActivity extends BridgeActivity {
     private long lastBackAt = 0;
+    private final Handler flushHandler = new Handler(Looper.getMainLooper());
+    private final Runnable flushTask = new Runnable() {
+        @Override
+        public void run() {
+            flushCookies();
+            flushHandler.postDelayed(this, 5000);
+        }
+    };
+
+    /** Grava o login (cookies) no disco na hora, para não perder a sessão se o app for fechado. */
+    private void flushCookies() {
+        try {
+            CookieManager.getInstance().flush();
+        } catch (Exception ignored) {
+        }
+    }
+
+    @Override
+    public void onResume() {
+        super.onResume();
+        flushHandler.removeCallbacks(flushTask);
+        flushHandler.postDelayed(flushTask, 2000);
+    }
+
+    @Override
+    public void onPause() {
+        flushHandler.removeCallbacks(flushTask);
+        flushCookies();
+        super.onPause();
+    }
+
+    @Override
+    public void onStop() {
+        flushCookies();
+        super.onStop();
+    }
+
+    @Override
+    public void onDestroy() {
+        flushCookies();
+        super.onDestroy();
+    }
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
