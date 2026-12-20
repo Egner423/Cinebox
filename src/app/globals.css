@@ -186,7 +186,8 @@ html[data-tv] .tv-sidebar {
   transition: width 0.2s ease;
   padding-left: 1rem;
 }
-html[data-tv] .tv-sidebar:focus-within {
+html[data-tv] .tv-sidebar:focus-within,
+html[data-tv] .tv-sidebar:not([inert]) {
   width: 17rem;
   background: linear-gradient(90deg, #050505 75%, rgba(5, 5, 5, 0));
 }
@@ -210,7 +211,8 @@ html[data-tv] .tv-side-link span {
   transition: opacity 0.15s ease;
   font-size: 1.05rem;
 }
-html[data-tv] .tv-sidebar:focus-within .tv-side-link span {
+html[data-tv] .tv-sidebar:focus-within .tv-side-link span,
+html[data-tv] .tv-sidebar:not([inert]) .tv-side-link span {
   opacity: 1;
 }
 html[data-tv] .tv-side-link.is-active {

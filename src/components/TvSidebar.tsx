@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Bookmark, Film, Home, Layers, Sparkles, Tv, UserRound } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { moveFocus } from "@/lib/tv";
 
 const ITEMS = [
   { href: "/", label: "Início", icon: Home },
@@ -22,6 +23,55 @@ const ITEMS = [
  */
 export function TvSidebar() {
   const pathname = usePathname();
+  const navRef = useRef<HTMLElement>(null);
+  const [open, setOpen] = useState(false);
+
+  // O menu só entra no foco quando a pessoa aperta "esquerda" no canto esquerdo do conteúdo.
+  // Fechado, ele fica "inerte": o controle remoto não pula para ele sem querer.
+  useEffect(() => {
+    if (!document.documentElement.hasAttribute("data-tv")) return;
+    const onKey = (e: KeyboardEvent) => {
+      const nav = navRef.current;
+      if (!nav) return;
+      const cur = document.activeElement as HTMLElement | null;
+      if (open) {
+        const links = Array.from(nav.querySelectorAll<HTMLElement>("a"));
+        const i = cur ? links.indexOf(cur) : -1;
+        if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+          e.preventDefault();
+          const n = e.key === "ArrowDown" ? Math.min(links.length - 1, i + 1) : Math.max(0, i - 1);
+          links[n]?.focus();
+        } else if (e.key === "ArrowRight" || e.key === "Escape") {
+          e.preventDefault();
+          setOpen(false);
+          window.setTimeout(() => {
+            document.querySelector<HTMLElement>("main a[href]:not([tabindex='-1']), main button:not([disabled])")?.focus();
+          }, 0);
+        }
+        return;
+      }
+      if (e.key !== "ArrowLeft") return;
+      const main = document.querySelector("main") as HTMLElement | null;
+      if (!main || !cur || !main.contains(cur)) return;
+      if (moveFocus(main, "left")) {
+        e.preventDefault();
+        return;
+      }
+      e.preventDefault();
+      setOpen(true);
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
+    const nav = navRef.current;
+    const t = window.setTimeout(() => {
+      nav?.querySelector<HTMLElement>("a.is-active, a")?.focus();
+    }, 0);
+    return () => window.clearTimeout(t);
+  }, [open]);
 
   // Ao abrir uma tela na TV, coloca o foco no conteúdo (assim o controle remoto já "pega" de primeira).
   useEffect(() => {
@@ -38,7 +88,7 @@ export function TvSidebar() {
   if (pathname.startsWith("/assistir") || pathname.startsWith("/admin") || pathname.startsWith("/entrar")) return null;
 
   return (
-    <nav aria-label="Menu da TV" data-tv-menu className="tv-sidebar">
+    <nav ref={navRef} aria-label="Menu da TV" data-tv-menu className="tv-sidebar" inert={!open} onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOpen(false); }}>
       <ul>
         {ITEMS.map(({ href, label, icon: Icon }) => {
           const active = href === "/" ? pathname === "/" : pathname.startsWith(href);
