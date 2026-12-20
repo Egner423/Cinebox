@@ -207,8 +207,8 @@ export function UploadQueueProvider({ children }: { children: React.ReactNode })
     return job.id;
   }, []);
 
-  // Um envio por vez: quando nenhum está rodando, começa o próximo da fila.
-  const busy = jobs.some((j) => !j.native && (j.phase === "preparing" || j.phase === "uploading"));
+  // Até 2 envios ao mesmo tempo: quando há vaga, começa o próximo da fila.
+  const busy = jobs.filter((j) => !j.native && (j.phase === "preparing" || j.phase === "uploading")).length >= 2;
   const nextJob = jobs.find((j) => j.phase === "queued" && !j.native);
   const nextNative = jobs.find((j) => j.phase === "queued" && j.native);
   useEffect(() => {
