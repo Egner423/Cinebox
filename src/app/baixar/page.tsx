@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import { Download, Smartphone, Tv } from "lucide-react";
+import { Smartphone, Tv } from "lucide-react";
+import { ApkButton } from "@/components/ApkButton";
 import { ShareApp } from "@/components/ShareApp";
 
 export const metadata: Metadata = {
@@ -7,28 +8,14 @@ export const metadata: Metadata = {
   description: "Instale o app CINEBOX no celular Android ou na TV (Android TV, Google TV, Fire TV).",
 };
 
-const APK = "/CINEBOX.apk";
-
 export default function BaixarPage() {
   return (
     <main className="mx-auto max-w-2xl px-4 pb-10 pt-24 sm:px-6">
       <h1 className="font-display text-3xl text-white">Baixar o app CINEBOX</h1>
       <p className="mt-2 text-sm text-zinc-400">O mesmo app serve para o celular Android e para a TV. Na TV ele muda sozinho para o visual de TV.</p>
 
-      <a
-        href={APK}
-        download
-        className="mt-6 flex items-center justify-center gap-3 rounded-full bg-gradient-to-r from-gold-300 to-gold-600 px-6 py-4 text-base font-semibold text-black"
-      >
-        <Download size={20} /> Baixar o app (Android)
-      </a>
-      <a
-        href={APK}
-        download
-        className="mt-3 flex items-center justify-center gap-3 rounded-full border border-gold-500/60 px-6 py-4 text-base font-semibold text-gold-300 transition hover:bg-gold-500/10"
-      >
-        <Tv size={20} /> Baixar o app (TV)
-      </a>
+      <ApkButton variant="android">Baixar o app (Android)</ApkButton>
+      <ApkButton variant="tv">Baixar o app (TV)</ApkButton>
 
       <div className="mt-3 flex justify-center">
         <ShareApp />
