@@ -80,6 +80,8 @@ export type EpisodeRow = {
   audio_delay_ms: number;
   intro_start_s: number | null;
   intro_end_s: number | null;
+  intro_source: "auto" | "manual" | null;
+  intro_checked_at: string | null;
   id: string;
   season_id: string;
   episode_number: number;

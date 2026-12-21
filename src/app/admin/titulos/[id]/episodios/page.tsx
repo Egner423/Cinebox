@@ -5,6 +5,7 @@ import { createServerSupabase } from "@/lib/supabase/server";
 import { first } from "@/components/CatalogView";
 import { BulkEpisodeUpload } from "@/components/admin/BulkEpisodeUpload";
 import { MatchEpisodeUpload, type MatchEpisode } from "@/components/admin/MatchEpisodeUpload";
+import { AutoIntroButton } from "@/components/admin/AutoIntroButton";
 import { SyncTmdbButton } from "@/components/admin/SyncTmdbButton";
 import { EpisodeVideoFields } from "@/components/admin/EpisodeVideoFields";
 import { bunnyEnabled } from "@/lib/bunny";
@@ -33,7 +34,7 @@ export default async function EpisodesPage({ params, searchParams }: PageProps<"
   const { data: eps } = seasonIds.length
     ? await sb
         .from("episodes")
-        .select("id, season_id, episode_number, name, synopsis, duration_minutes")
+        .select("id, season_id, episode_number, name, synopsis, duration_minutes, intro_checked_at")
         .in("season_id", seasonIds)
         .order("episode_number")
     : { data: [] };
@@ -60,6 +61,7 @@ export default async function EpisodesPage({ params, searchParams }: PageProps<"
       />
       <Flash ok={first(sp.ok)} error={first(sp.erro)} />
       {process.env.TMDB_ACCESS_TOKEN && <SyncTmdbButton titleId={id} />}
+      {(eps ?? []).length > 0 && <AutoIntroButton titleId={id} pending={(eps ?? []).some((e) => !e.intro_checked_at)} />}
       {bunnyEnabled() && matchEps.length > 0 && <MatchEpisodeUpload titleId={id} episodes={matchEps} />}
 
       <Card className="mb-6">
