@@ -5,6 +5,7 @@ import { createServerSupabase } from "@/lib/supabase/server";
 import { first } from "@/components/CatalogView";
 import { BulkEpisodeUpload } from "@/components/admin/BulkEpisodeUpload";
 import { MatchEpisodeUpload, type MatchEpisode } from "@/components/admin/MatchEpisodeUpload";
+import { IntroTable } from "@/components/admin/IntroTable";
 import { SyncTmdbButton } from "@/components/admin/SyncTmdbButton";
 import { EpisodeVideoFields } from "@/components/admin/EpisodeVideoFields";
 import { bunnyEnabled } from "@/lib/bunny";
@@ -33,7 +34,7 @@ export default async function EpisodesPage({ params, searchParams }: PageProps<"
   const { data: eps } = seasonIds.length
     ? await sb
         .from("episodes")
-        .select("id, season_id, episode_number, name, synopsis, duration_minutes")
+        .select("id, season_id, episode_number, name, synopsis, duration_minutes, intro_start_s, intro_end_s")
         .in("season_id", seasonIds)
         .order("episode_number")
     : { data: [] };
@@ -112,6 +113,17 @@ export default async function EpisodesPage({ params, searchParams }: PageProps<"
                   ))}
                   <button className={btnGold}>Salvar todos os nomes</button>
                 </form>
+              </details>
+            )}
+
+            {list.length > 0 && (
+              <details className="mb-4 rounded-xl border border-gold-500/30 bg-ink-800">
+                <summary className="cursor-pointer px-3 py-2.5 text-sm text-gold-300">⏭ Marcar aberturas (botão Pular abertura)</summary>
+                <IntroTable
+                  key={list.map((e) => `${e.id}${e.intro_start_s}${e.intro_end_s}`).join()}
+                  titleId={id}
+                  episodes={list.map((e) => ({ id: e.id, number: e.episode_number, name: e.name, start: e.intro_start_s, end: e.intro_end_s }))}
+                />
               </details>
             )}
 
