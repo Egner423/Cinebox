@@ -2,7 +2,6 @@
 
 import { revalidatePath, revalidateTag } from "next/cache";
 import { redirect } from "next/navigation";
-import { fetchIntro, tvdbIdFromTmdb } from "@/lib/introdb";
 import { requireAdmin } from "@/lib/auth";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { slugify } from "@/lib/utils";
@@ -281,57 +280,6 @@ export async function saveIntro(
   }
   const { error } = await supabase.from("episodes").update(patch).eq("id", episodeId);
   return { ok: !error };
-}
-
-/** Procura as aberturas de uma série no TheIntroDB e marca os episódios (nunca troca marcação feita à mão). */
-export async function autoFillIntros(
-  titleId: string,
-  force = false,
-): Promise<{ ok: true; found: number; checked: number; none: number; errors: number; tvdb: boolean; noId?: boolean } | { ok: false; error: string }> {
-  await requireAdmin();
-  if (!UUID.test(titleId)) return { ok: false, error: "Série inválida." };
-  const supabase = await createServerSupabase();
-  const { data: t } = await supabase.from("titles").select("tmdb_id, kind").eq("id", titleId).maybeSingle();
-  if (!t || t.kind !== "series") return { ok: false, error: "Série não encontrada." };
-  if (!t.tmdb_id) return { ok: true, found: 0, checked: 0, none: 0, errors: 0, tvdb: false, noId: true };
-  const tvdbId = process.env.TMDB_ACCESS_TOKEN ? await tvdbIdFromTmdb(process.env.TMDB_ACCESS_TOKEN, t.tmdb_id) : null;
-  const { data: seasons } = await supabase.from("seasons").select("id, season_number").eq("title_id", titleId);
-  const seasonNo = new Map((seasons ?? []).map((x) => [x.id, x.season_number]));
-  if (seasonNo.size === 0) return { ok: true, found: 0, checked: 0, none: 0, errors: 0, tvdb: !!tvdbId };
-  let q = supabase
-    .from("episodes")
-    .select("id, season_id, episode_number, intro_start_s, intro_source, intro_checked_at")
-    .in("season_id", [...seasonNo.keys()]);
-  if (!force) q = q.is("intro_checked_at", null);
-  const { data: eps } = await q.order("episode_number").limit(60);
-  let found = 0;
-  let checked = 0;
-  let none = 0;
-  let errors = 0;
-  const todo = (eps ?? []).filter((e) => e.intro_source !== "manual").slice(0, 40);
-  // 5 consultas ao mesmo tempo, para não passar do tempo limite.
-  for (let i = 0; i < todo.length; i += 5) {
-    const batch = todo.slice(i, i + 5);
-    const results = await Promise.all(
-      batch.map((e) => fetchIntro({ tvdbId, tmdbId: t.tmdb_id }, seasonNo.get(e.season_id) ?? 1, e.episode_number)),
-    );
-    for (let k = 0; k < batch.length; k++) {
-      const r = results[k];
-      checked++;
-      if (r.status === "error") {
-        errors++; // não marca como consultado: tenta de novo depois
-        continue;
-      }
-      const patch =
-        r.status === "ok"
-          ? { intro_start_s: r.start, intro_end_s: r.end, intro_source: "auto" as const, intro_checked_at: new Date().toISOString() }
-          : { intro_checked_at: new Date().toISOString() };
-      if (r.status === "none") none++;
-      const { error } = await supabase.from("episodes").update(patch).eq("id", batch[k].id);
-      if (!error && r.status === "ok") found++;
-    }
-  }
-  return { ok: true, found, checked, none, errors, tvdb: !!tvdbId };
 }
 
 export async function deleteCategory(formData: FormData) {
