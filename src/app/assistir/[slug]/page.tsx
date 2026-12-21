@@ -11,7 +11,15 @@ import { createServerSupabase } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "Assistir", robots: { index: false } };
 
-type Ep = { id: string; episode_number: number; name: string; season_number: number; audio_delay_ms: number };
+type Ep = {
+  id: string;
+  episode_number: number;
+  name: string;
+  season_number: number;
+  audio_delay_ms: number;
+  intro_start_s: number | null;
+  intro_end_s: number | null;
+};
 
 function Notice({ icon, title, text, backHref }: { icon: React.ReactNode; title: string; text: string; backHref: string }) {
   return (
@@ -45,7 +53,7 @@ export default async function WatchPage(props: PageProps<"/assistir/[slug]">) {
 
   const { data: title, error } = await sb
     .from("titles")
-    .select("id, slug, kind, title, audio_delay_ms, seasons(id, season_number, episodes(id, episode_number, name, audio_delay_ms))")
+    .select("id, slug, kind, title, audio_delay_ms, seasons(id, season_number, episodes(id, episode_number, name, audio_delay_ms, intro_start_s, intro_end_s))")
     .eq("slug", slug)
     .order("season_number", { referencedTable: "seasons", ascending: true })
     .order("episode_number", { referencedTable: "seasons.episodes", ascending: true })
@@ -59,7 +67,7 @@ export default async function WatchPage(props: PageProps<"/assistir/[slug]">) {
     kind: "movie" | "series";
     title: string;
     audio_delay_ms: number;
-    seasons: Array<{ season_number: number; episodes: Array<{ id: string; episode_number: number; name: string; audio_delay_ms: number }> }>;
+    seasons: Array<{ season_number: number; episodes: Array<{ id: string; episode_number: number; name: string; audio_delay_ms: number; intro_start_s: number | null; intro_end_s: number | null }> }>;
   };
   const episodes: Ep[] = (raw.seasons ?? []).flatMap((s) =>
     s.episodes.map((e) => ({ ...e, season_number: s.season_number })),
@@ -172,6 +180,8 @@ export default async function WatchPage(props: PageProps<"/assistir/[slug]">) {
       nextLabel={next ? `T${next.season_number} E${next.episode_number} · ${next.name}` : null}
       audioDelayMs={(current ? current.audio_delay_ms : raw.audio_delay_ms) ?? 0}
       isAdmin={(await getProfile())?.role === "admin"}
+      introStart={current?.intro_start_s ?? null}
+      introEnd={current?.intro_end_s ?? null}
     />
   );
 }

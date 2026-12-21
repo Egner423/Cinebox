@@ -78,6 +78,8 @@ export type SeasonRow = {
 
 export type EpisodeRow = {
   audio_delay_ms: number;
+  intro_start_s: number | null;
+  intro_end_s: number | null;
   id: string;
   season_id: string;
   episode_number: number;
@@ -369,6 +371,9 @@ export type Database = {
       support_reply: { Args: { p_ticket: string; p_body: string }; Returns: undefined };
       support_admin_set: { Args: { p_ticket: string; p_status: string }; Returns: undefined };
       support_unread_summary: { Args: Record<string, never>; Returns: { admin: number; user: number } };
+      admin_draw_candidates: { Args: { p_month: string }; Returns: unknown };
+      admin_draw_monthly: { Args: { p_month: string; p_prize_days: number }; Returns: unknown };
+      last_monthly_winner: { Args: Record<string, never>; Returns: unknown };
       admin_user_activity: { Args: { p_user: string }; Returns: unknown };
       my_activity_stats: { Args: Record<string, never>; Returns: { seconds: number; streak: number; days: number }[] };
       my_profile_stats: { Args: Record<string, never>; Returns: { xp: number; watched: number; movies: number; episodes: number; animes: number }[] };

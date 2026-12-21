@@ -16,7 +16,12 @@ export default async function RankingPage(props: PageProps<"/ranking">) {
   const past = first(sp.semana) === "passada";
   const sb = await createServerSupabase();
   await sb.rpc("ranking_settle"); // fecha semanas encerradas e entrega o prêmio, se houver
-  const [{ data: me }, { data: rows }] = await Promise.all([sb.rpc("my_ranking"), sb.rpc("ranking_week", { p_offset: past ? 1 : 0 })]);
+  const [{ data: me }, { data: rows }, { data: monthly }] = await Promise.all([
+    sb.rpc("my_ranking"),
+    sb.rpc("ranking_week", { p_offset: past ? 1 : 0 }),
+    sb.rpc("last_monthly_winner"),
+  ]);
+  const mw = monthly as null | { name: string; month: string; prize_days: number; is_me: boolean };
   const list = rows ?? [];
   const end = me ? new Date(me.week_end) : null;
 
@@ -36,6 +41,17 @@ export default async function RankingPage(props: PageProps<"/ranking">) {
           {me.last_winner.is_me ? "Você ganhou" : `${me.last_winner.name} ganhou`} o prêmio da última semana com {me.last_winner.points} pontos.
         </p>
       )}
+
+      {mw && (
+        <p className="mt-3 flex items-center gap-2 rounded-xl border border-gold-500/30 bg-gold-500/10 px-4 py-3 text-sm text-gold-200">
+          <Crown size={16} className="shrink-0" />
+          Sorteio mensal ({new Date(mw.month + "T12:00:00").toLocaleDateString("pt-BR", { month: "long", year: "numeric" })}):{" "}
+          {mw.is_me ? "você ganhou" : `${mw.name} ganhou`} {mw.prize_days} dia(s) de Premium.
+        </p>
+      )}
+      <p className="mt-3 text-xs text-zinc-500">
+        Todo mês sorteamos Premium entre os 10 que mais usaram o app (só quem participa do ranking). Use o app todo dia para ficar no topo.
+      </p>
 
       <section className="mt-5 rounded-2xl border border-white/10 bg-ink-900 p-5">
         <div className="grid grid-cols-3 gap-3 text-center">

@@ -13,6 +13,7 @@ const ITEMS = [
   { href: "/admin/usuarios", label: "Usuários" },
   { href: "/admin/pagamentos", label: "Pagamentos" },
   { href: "/admin/ganhos", label: "Ganhos" },
+  { href: "/admin/sorteio", label: "Sorteio" },
   { href: "/admin/suporte", label: "Suporte", support: true },
   { href: "/admin/problemas", label: "Problemas", badge: true },
   { href: "/admin/verificar-videos", label: "Verificar vídeos" },

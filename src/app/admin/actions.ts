@@ -257,6 +257,31 @@ export async function saveAudioDelay(titleId: string, episodeId: string | null, 
   return { ok: !error };
 }
 
+/** Marca (ou apaga) a abertura de um episódio; pode valer para a temporada toda. */
+export async function saveIntro(
+  episodeId: string,
+  start: number | null,
+  end: number | null,
+  wholeSeason: boolean,
+): Promise<{ ok: boolean }> {
+  await requireAdmin();
+  if (!UUID.test(episodeId)) return { ok: false };
+  if ((start === null) !== (end === null)) return { ok: false };
+  if (start !== null && end !== null && (!Number.isInteger(start) || !Number.isInteger(end) || start < 0 || end <= start || end > 7200)) {
+    return { ok: false };
+  }
+  const supabase = await createServerSupabase();
+  const patch = { intro_start_s: start, intro_end_s: end };
+  if (wholeSeason) {
+    const { data: ep } = await supabase.from("episodes").select("season_id").eq("id", episodeId).maybeSingle();
+    if (!ep) return { ok: false };
+    const { error } = await supabase.from("episodes").update(patch).eq("season_id", ep.season_id);
+    return { ok: !error };
+  }
+  const { error } = await supabase.from("episodes").update(patch).eq("id", episodeId);
+  return { ok: !error };
+}
+
 export async function deleteCategory(formData: FormData) {
   await requireAdmin();
   const id = str(formData.get("id"));

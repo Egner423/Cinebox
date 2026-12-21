@@ -11,6 +11,7 @@ import {
   Crop,
   Flag,
   Gauge,
+  FastForward,
   Headphones,
   Loader2,
   Maximize,
@@ -28,7 +29,7 @@ import { getBrowserClient } from "@/lib/supabase/browser";
 import { supabaseKey, supabaseUrl } from "@/lib/env";
 import { cn, formatClock } from "@/lib/utils";
 import { useCast } from "@/lib/cast";
-import { saveAudioDelay } from "@/app/admin/actions";
+import { saveAudioDelay, saveIntro } from "@/app/admin/actions";
 import { isTvMode, moveFocus } from "@/lib/tv";
 import { enterCinemaMode, exitCinemaMode, hasNativeImmersive } from "@/lib/immersive";
 
@@ -48,6 +49,9 @@ export type PlayerProps = {
   /** atraso do áudio definido pelo admin para este vídeo (ms) */
   audioDelayMs?: number;
   isAdmin?: boolean;
+  /** abertura do episódio (segundos): mostra o botão "Pular abertura" */
+  introStart?: number | null;
+  introEnd?: number | null;
 };
 
 const SPEEDS = [0.75, 1, 1.25, 1.5, 2];
@@ -56,7 +60,7 @@ const AUDIO_DELAYS = [0, 200, 300, 400, 500, 600, 800, 1000, 1500, 2000];
 type WebkitVideo = HTMLVideoElement & { webkitEnterFullscreen?: () => void };
 type Opt = { index: number; label: string };
 type LockableOrientation = ScreenOrientation & { lock?: (o: string) => Promise<void> };
-type MenuName = "cast" | "audio" | "speed" | "quality" | "subs" | "fit" | "report" | null;
+type MenuName = "cast" | "intro" | "audio" | "speed" | "quality" | "subs" | "fit" | "report" | null;
 const PROBLEMS: Array<{ kind: string; label: string }> = [
   { kind: "travando", label: "Está travando" },
   { kind: "sem_audio", label: "Sem áudio" },
@@ -91,6 +95,10 @@ export function Player(props: PlayerProps) {
   const [audioNote, setAudioNote] = useState<string | null>(null);
   const audioCtxRef = useRef<AudioContext | null>(null);
   const delayNodeRef = useRef<DelayNode | null>(null);
+  // Abertura (botão "Pular abertura"); o admin pode marcar o início e o fim vendo o vídeo.
+  const [introStart, setIntroStart] = useState<number | null>(props.introStart ?? null);
+  const [introEnd, setIntroEnd] = useState<number | null>(props.introEnd ?? null);
+  const [introNote, setIntroNote] = useState<string | null>(null);
   const delayKey = `cb:adelay:${episodeId ?? titleId}`;
   const [showUI, setShowUI] = useState(true);
   const [loading, setLoading] = useState(true);
@@ -737,6 +745,26 @@ export function Player(props: PlayerProps) {
       </div>
 
       {/* base */}
+      {introStart !== null && introEnd !== null && current >= introStart && current < introEnd - 1 && (
+        <button
+          type="button"
+          autoFocus={isTvMode()}
+          onClick={() => {
+            const v = videoRef.current;
+            if (v) {
+              v.currentTime = introEnd;
+              setCurrent(introEnd);
+            }
+          }}
+          className="absolute bottom-28 right-4 z-30 flex items-center gap-2 rounded-lg border border-white/40 bg-black/70 px-5 py-3 text-sm font-semibold text-white backdrop-blur transition hover:bg-white hover:text-black active:scale-95 sm:right-8"
+        >
+          <SkipForward size={18} /> Pular abertura
+        </button>
+      )}
+      {introNote && (
+        <p className="absolute left-1/2 top-16 z-30 -translate-x-1/2 rounded-full bg-black/80 px-4 py-2 text-xs text-gold-200">{introNote}</p>
+      )}
+
       <div
         className={cn(
           "absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 to-transparent px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-12 transition-opacity duration-300 sm:px-5",
@@ -882,6 +910,65 @@ export function Player(props: PlayerProps) {
                 </MenuList>
               )}
             </div>
+            {isAdmin && episodeId && (
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={() => setMenu((m) => (m === "intro" ? null : "intro"))}
+                  aria-label="Marcar abertura"
+                  aria-expanded={menu === "intro"}
+                  className="grid h-10 w-10 place-items-center rounded-full hover:bg-white/10"
+                >
+                  <FastForward size={18} />
+                </button>
+                {menu === "intro" && (
+                  <MenuList>
+                    <li className="max-w-56 px-3 pb-1 text-[11px] text-zinc-400">
+                      Abertura: {introStart !== null && introEnd !== null ? `${formatClock(introStart)} a ${formatClock(introEnd)}` : "não marcada"}
+                    </li>
+                    <MenuItem active={false} onClick={() => { setIntroStart(Math.floor(videoRef.current?.currentTime ?? 0)); setMenu(null); }}>
+                      Início da abertura = agora
+                    </MenuItem>
+                    <MenuItem active={false} onClick={() => { setIntroEnd(Math.floor(videoRef.current?.currentTime ?? 0)); setMenu(null); }}>
+                      Fim da abertura = agora
+                    </MenuItem>
+                    {(["episode", "season"] as const).map((scope) => (
+                      <MenuItem
+                        key={scope}
+                        active={false}
+                        onClick={async () => {
+                          if (introStart === null || introEnd === null || introEnd <= introStart) {
+                            setIntroNote("Marque o início e o fim (o fim precisa ser depois do início).");
+                          } else {
+                            const r = await saveIntro(episodeId, introStart, introEnd, scope === "season");
+                            setIntroNote(r.ok ? (scope === "season" ? "Salvo na temporada toda." : "Salvo neste episódio.") : "Não foi possível salvar.");
+                          }
+                          window.setTimeout(() => setIntroNote(null), 3500);
+                          setMenu(null);
+                        }}
+                      >
+                        {scope === "season" ? "Salvar na temporada toda" : "Salvar só neste episódio"}
+                      </MenuItem>
+                    ))}
+                    <MenuItem
+                      active={false}
+                      onClick={async () => {
+                        const r = await saveIntro(episodeId, null, null, false);
+                        if (r.ok) {
+                          setIntroStart(null);
+                          setIntroEnd(null);
+                        }
+                        setIntroNote(r.ok ? "Marcação apagada." : "Não foi possível apagar.");
+                        window.setTimeout(() => setIntroNote(null), 3000);
+                        setMenu(null);
+                      }}
+                    >
+                      Apagar marcação
+                    </MenuItem>
+                  </MenuList>
+                )}
+              </div>
+            )}
             {format === "hls" && mseReady && (
               <div className="relative">
                 <button
