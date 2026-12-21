@@ -5,6 +5,7 @@ import { createServerSupabase } from "@/lib/supabase/server";
 import { first } from "@/components/CatalogView";
 import { BulkEpisodeUpload } from "@/components/admin/BulkEpisodeUpload";
 import { MatchEpisodeUpload, type MatchEpisode } from "@/components/admin/MatchEpisodeUpload";
+import { SeasonNamesEditor } from "@/components/admin/SeasonNamesEditor";
 import { SyncTmdbButton } from "@/components/admin/SyncTmdbButton";
 import { EpisodeVideoFields } from "@/components/admin/EpisodeVideoFields";
 import { bunnyEnabled } from "@/lib/bunny";
@@ -99,19 +100,14 @@ export default async function EpisodesPage({ params, searchParams }: PageProps<"
             {list.length > 0 && (
               <details className="mb-4 rounded-xl border border-gold-500/30 bg-ink-800">
                 <summary className="cursor-pointer px-3 py-2.5 text-sm text-gold-300">✎ Editar nomes (temporada e todos os episódios de uma vez)</summary>
-                <form action={saveSeasonNames} className="space-y-3 border-t border-white/10 p-3">
-                  <input type="hidden" name="title_id" value={id} />
-                  <input type="hidden" name="season_id" value={s.id} />
-                  <Field label="Nome da temporada (opcional)">
-                    <input name="season_name" defaultValue={s.name ?? ""} maxLength={80} placeholder={`Temporada ${s.season_number}`} className={inputCls} />
-                  </Field>
-                  {list.map((e) => (
-                    <Field key={e.id} label={`Episódio ${e.episode_number}`}>
-                      <input name={`ep_${e.id}`} defaultValue={e.name} maxLength={200} className={inputCls} />
-                    </Field>
-                  ))}
-                  <button className={btnGold}>Salvar todos os nomes</button>
-                </form>
+                <SeasonNamesEditor
+                  action={saveSeasonNames}
+                  titleId={id}
+                  seasonId={s.id}
+                  seasonName={s.name ?? ""}
+                  seasonNumber={s.season_number}
+                  episodes={list.map((e) => ({ id: e.id, number: e.episode_number, name: e.name }))}
+                />
               </details>
             )}
 
