@@ -35,6 +35,7 @@ export default async function ProfilePage(props: PageProps<"/perfil">) {
   const supportUnread = sup?.user ?? 0;
   const premium = isPremiumActive(profile?.premium_until);
   const isAdmin = profile?.role === "admin";
+  const forever = !!profile?.premium_until && new Date(profile.premium_until).getFullYear() >= 2090;
   const name = profile?.display_name ?? user.email ?? "";
 
   const { data: st } = await (await createServerSupabase()).rpc("my_profile_stats");
@@ -90,6 +91,14 @@ export default async function ProfilePage(props: PageProps<"/perfil">) {
               <span className="flex items-center gap-1 rounded-full bg-gradient-to-r from-gold-300 to-gold-600 px-2.5 py-0.5 text-xs font-bold text-black">
                 <Crown size={12} /> PREMIUM
               </span>
+            )}
+            {isAdmin && (
+              <Link
+                href="/admin"
+                className="flex items-center gap-1 rounded-full border border-gold-500/60 bg-gold-500/10 px-3 py-1 text-xs font-semibold text-gold-300 transition hover:bg-gold-500/20 active:scale-95"
+              >
+                <Shield size={12} /> Painel admin
+              </Link>
             )}
           </h1>
           <p className="truncate text-sm text-zinc-500">@{profile?.username ?? user.email}</p>
@@ -196,11 +205,11 @@ export default async function ProfilePage(props: PageProps<"/perfil">) {
             </div>
             <div>
               <dt className="text-zinc-500">Vence em</dt>
-              <dd className="font-semibold text-white">{formatDate(profile?.premium_until)}</dd>
+              <dd className="font-semibold text-white">{forever ? "Nunca (permanente)" : formatDate(profile?.premium_until)}</dd>
             </div>
             <div className="col-span-2">
               <dt className="text-zinc-500">Dias restantes</dt>
-              <dd className="font-semibold text-white">{daysLeft(profile?.premium_until)} dias</dd>
+              <dd className="font-semibold text-white">{forever ? "Ilimitado" : `${daysLeft(profile?.premium_until)} dias`}</dd>
             </div>
           </dl>
         ) : (
