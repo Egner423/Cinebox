@@ -159,3 +159,16 @@ export async function getSeriesSeasons(token: string, id: number): Promise<TmdbS
   );
   return out.filter((x) => x.episodes.length > 0).sort((a, b) => a.season_number - b.season_number);
 }
+
+/** Saga (coleção do TMDB) a que um filme pertence, se houver. Só filmes têm isso no TMDB. */
+export async function getMovieSaga(token: string, id: number): Promise<{ id: number; name: string } | null> {
+  try {
+    const d = await tmdbGet<{ belongs_to_collection?: { id: number; name: string } | null }>(`/movie/${id}?language=pt-BR`, token);
+    const c = d.belongs_to_collection;
+    if (!c) return null;
+    const name = c.name.replace(/\s*[-–]\s*Cole[cç][aã]o\s*$/i, "").replace(/\s+Collection\s*$/i, "").trim();
+    return { id: c.id, name: name || c.name };
+  } catch {
+    return null;
+  }
+}

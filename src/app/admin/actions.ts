@@ -983,6 +983,31 @@ export async function saveCollection(formData: FormData) {
   redirect("/admin/colecoes?ok=" + encodeURIComponent("Coleção salva."));
 }
 
+/** Cria (ou reaproveita) uma coleção e coloca nela os filmes da saga, em ordem de lançamento. */
+export async function createSagaCollection(formData: FormData) {
+  await requireAdmin();
+  const name = str(formData.get("name")).slice(0, 80);
+  const ids = str(formData.get("title_ids")).split(",").filter((x) => UUID.test(x));
+  if (!name || ids.length === 0) redirect("/admin/colecoes?erro=" + encodeURIComponent("Saga inválida."));
+  const supabase = await createServerSupabase();
+  let { data: col } = await supabase.from("collections").select("id").eq("name", name).maybeSingle();
+  if (!col) {
+    const { data: created, error } = await supabase.from("collections").insert({ name, slug: slugify(name), sort_order: 0 }).select("id").single();
+    if (error || !created) redirect("/admin/colecoes?erro=" + encodeURIComponent("Não foi possível criar a coleção."));
+    col = created;
+  }
+  const { data: rows } = await supabase.from("titles").select("id, release_year").in("id", ids).is("collection_id", null);
+  const sorted = (rows ?? []).sort((a, b) => (a.release_year ?? 0) - (b.release_year ?? 0));
+  let n = 0;
+  for (const [i, t] of sorted.entries()) {
+    const { error } = await supabase.from("titles").update({ collection_id: col.id, collection_order: i + 1 }).eq("id", t.id);
+    if (!error) n++;
+  }
+  await logAdmin(supabase, "Coleção criada pela saga", `${name} (${n} filmes)`);
+  refreshCatalog();
+  redirect("/admin/colecoes?ok=" + encodeURIComponent(`Coleção “${name}” com ${n} filme(s).`));
+}
+
 export async function deleteCollection(formData: FormData) {
   await requireAdmin();
   const id = str(formData.get("id"));

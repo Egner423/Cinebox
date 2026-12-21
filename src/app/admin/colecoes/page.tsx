@@ -3,13 +3,50 @@ import { createServerSupabase } from "@/lib/supabase/server";
 import { first } from "@/components/CatalogView";
 import { ConfirmButton } from "@/components/admin/ConfirmButton";
 import { Card, Field, Flash, PageHeader, btnDanger, btnGhost, btnGold, inputCls } from "@/components/admin/ui";
-import { deleteCollection, saveCollection, setTitleCollection } from "@/app/admin/actions";
+import { createSagaCollection, deleteCollection, saveCollection, setTitleCollection } from "@/app/admin/actions";
+import { getMovieSaga } from "@/lib/tmdb";
+import Link from "next/link";
+
+export const maxDuration = 60;
+
+const MIN_YEAR = 1990;
+
+type Saga = { name: string; titles: { id: string; title: string; year: number | null }[] };
+
+/** Procura, no TMDB, as sagas dos filmes que já estão no app (só filmes de 1990 em diante, ainda sem coleção). */
+async function findSagas(): Promise<Saga[] | "sem-token"> {
+  const token = process.env.TMDB_ACCESS_TOKEN;
+  if (!token) return "sem-token";
+  const sb = await createServerSupabase();
+  const { data } = await sb
+    .from("titles")
+    .select("id, title, release_year, tmdb_id")
+    .eq("kind", "movie")
+    .is("collection_id", null)
+    .not("tmdb_id", "is", null)
+    .gte("release_year", MIN_YEAR)
+    .limit(200);
+  const list = data ?? [];
+  const sagas = new Map<number, Saga>();
+  for (let i = 0; i < list.length; i += 8) {
+    const batch = list.slice(i, i + 8);
+    const found = await Promise.all(batch.map((t) => getMovieSaga(token, t.tmdb_id as number)));
+    found.forEach((s, k) => {
+      if (!s) return;
+      const cur = sagas.get(s.id) ?? { name: s.name, titles: [] };
+      cur.titles.push({ id: batch[k].id, title: batch[k].title, year: batch[k].release_year });
+      sagas.set(s.id, cur);
+    });
+  }
+  return [...sagas.values()].filter((s) => s.titles.length >= 2);
+}
 
 export const metadata: Metadata = { title: "Coleções" };
 
 export default async function CollectionsPage({ searchParams }: PageProps<"/admin/colecoes">) {
   const sp = await searchParams;
   const sb = await createServerSupabase();
+  const sagas = first(sp.sagas) ? await findSagas() : null;
   const [{ data: cols, error }, { data: inCol }, { data: free }] = await Promise.all([
     sb.from("collections").select("id, name, sort_order").order("sort_order").order("name"),
     sb
@@ -25,6 +62,33 @@ export default async function CollectionsPage({ searchParams }: PageProps<"/admi
     <>
       <PageHeader title="Coleções" description="Agrupe filmes em sequência, como Vingadores 1, 2, 3 e 4. Aparecem na tela inicial como uma linha, na ordem que você definir." />
       <Flash ok={first(sp.ok)} error={first(sp.erro) ?? (error ? "Não foi possível carregar." : null)} />
+      <Card className="mb-6">
+        <p className="text-sm text-zinc-300">Sagas automáticas: o app procura no TMDB os filmes seus (de {MIN_YEAR} em diante) que fazem parte da mesma saga e sugere a coleção.</p>
+        <Link href="/admin/colecoes?sagas=1" className={`${btnGold} mt-3 inline-block`}>
+          Procurar sagas nos meus filmes
+        </Link>
+        {sagas === "sem-token" && <p className="mt-3 text-sm text-red-300">O TMDB não está configurado.</p>}
+        {Array.isArray(sagas) && sagas.length === 0 && (
+          <p className="mt-3 text-sm text-zinc-400">Nenhuma saga nova encontrada (precisa de pelo menos 2 filmes da mesma saga no app).</p>
+        )}
+        {Array.isArray(sagas) && sagas.length > 0 && (
+          <ul className="mt-4 space-y-3">
+            {sagas.map((sg) => (
+              <li key={sg.name} className="rounded-xl border border-gold-500/30 bg-ink-800 p-3">
+                <p className="font-semibold text-gold-300">{sg.name}</p>
+                <p className="mt-1 text-xs text-zinc-400">
+                  {[...sg.titles].sort((a, b) => (a.year ?? 0) - (b.year ?? 0)).map((t) => `${t.title}${t.year ? ` (${t.year})` : ""}`).join(" · ")}
+                </p>
+                <form action={createSagaCollection} className="mt-2">
+                  <input type="hidden" name="name" value={sg.name} />
+                  <input type="hidden" name="title_ids" value={sg.titles.map((t) => t.id).join(",")} />
+                  <button className={btnGold}>Criar coleção “{sg.name}”</button>
+                </form>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Card>
       <Card className="mb-6">
         <form action={saveCollection} className="flex flex-wrap items-end gap-3">
           <Field label="Nova coleção" className="min-w-40 flex-1">
