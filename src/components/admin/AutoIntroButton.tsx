@@ -20,7 +20,11 @@ export function AutoIntroButton({ titleId, pending }: { titleId: string; pending
     if (!r.ok) setMsg(r.error);
     else if (r.noId) setMsg("Esta série ainda não tem ID do TMDB. Use \"Buscar episódios no TMDB\" primeiro.");
     else {
-      setMsg(r.checked === 0 ? "Nada novo para consultar." : `Aberturas encontradas: ${r.found} de ${r.checked} episódios consultados. O resto fica para marcar à mão.`);
+      setMsg(
+        r.checked === 0
+          ? "Nada novo para consultar."
+          : `Consultados ${r.checked} episódios: ${r.found} com abertura, ${r.none} sem dado no serviço${r.errors ? `, ${r.errors} com erro de conexão (toque de novo para tentar)` : ""}. ${r.tvdb ? "" : "Não achei o ID do TVDB desta série (usei o do TMDB, que é mais lento). "}O resto fica para marcar à mão.`,
+      );
       if (r.found > 0) router.refresh();
     }
   }
