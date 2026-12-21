@@ -282,33 +282,6 @@ export async function saveIntro(
   return { ok: !error };
 }
 
-/** Salva a abertura de vários episódios de uma vez (vazio = sem abertura). */
-export async function saveIntros(
-  titleId: string,
-  items: { id: string; start: number | null; end: number | null }[],
-): Promise<{ ok: boolean; saved: number }> {
-  await requireAdmin();
-  if (!UUID.test(titleId) || !Array.isArray(items) || items.length > 300) return { ok: false, saved: 0 };
-  const supabase = await createServerSupabase();
-  const { data: seasons } = await supabase.from("seasons").select("id").eq("title_id", titleId);
-  const seasonIds = (seasons ?? []).map((x) => x.id);
-  let saved = 0;
-  for (const it of items) {
-    if (!UUID.test(it.id) || (it.start === null) !== (it.end === null)) return { ok: false, saved };
-    if (it.start !== null && it.end !== null && (!Number.isInteger(it.start) || !Number.isInteger(it.end) || it.start < 0 || it.end <= it.start || it.end > 7200)) {
-      return { ok: false, saved };
-    }
-    const { error } = await supabase
-      .from("episodes")
-      .update({ intro_start_s: it.start, intro_end_s: it.end, intro_source: it.start === null ? null : ("manual" as const) })
-      .eq("id", it.id)
-      .in("season_id", seasonIds);
-    if (error) return { ok: false, saved };
-    if (it.start !== null) saved++;
-  }
-  return { ok: true, saved };
-}
-
 export async function deleteCategory(formData: FormData) {
   await requireAdmin();
   const id = str(formData.get("id"));
