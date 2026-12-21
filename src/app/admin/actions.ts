@@ -317,6 +317,33 @@ export async function saveSeason(formData: FormData) {
   redirect(back + "?ok=" + encodeURIComponent("Temporada criada."));
 }
 
+/** Salva de uma vez o nome da temporada e os nomes de todos os episódios dela. */
+export async function saveSeasonNames(formData: FormData) {
+  await requireAdmin();
+  const supabase = await createServerSupabase();
+  const seasonId = str(formData.get("season_id"));
+  const titleId = str(formData.get("title_id"));
+  if (!UUID.test(seasonId) || !UUID.test(titleId)) return;
+  const back = `/admin/titulos/${titleId}/episodios`;
+  const seasonName = str(formData.get("season_name")).slice(0, 80);
+  const { error: se } = await supabase.from("seasons").update({ name: seasonName || null }).eq("id", seasonId);
+  if (se) redirect(back + "?erro=" + encodeURIComponent("Não foi possível salvar o nome da temporada."));
+  let failed = 0;
+  let changed = 0;
+  for (const [key, value] of formData.entries()) {
+    if (!key.startsWith("ep_") || typeof value !== "string") continue;
+    const epId = key.slice(3);
+    const name = value.trim().slice(0, 200);
+    if (!UUID.test(epId) || !name) continue;
+    const { error } = await supabase.from("episodes").update({ name }).eq("id", epId).eq("season_id", seasonId);
+    if (error) failed++;
+    else changed++;
+  }
+  refreshCatalog();
+  if (failed) redirect(back + "?erro=" + encodeURIComponent(`${failed} nome(s) não puderam ser salvos.`));
+  redirect(back + "?ok=" + encodeURIComponent(`Nomes salvos (${changed} episódio(s)).`));
+}
+
 export async function deleteSeason(formData: FormData) {
   await requireAdmin();
   const supabase = await createServerSupabase();
