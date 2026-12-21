@@ -44,21 +44,34 @@ export function SeasonNamesEditor({
       setNames((n) => n.map((x, k) => (k === i ? value : x)));
       return;
     }
-    const len = r.end - r.start;
-    // Perto do fim do nome: conta a partir do fim. No começo ou meio: conta a partir do começo.
-    const anchorEnd = r.fromEnd < r.start;
+    // O trecho apagado vira um "molde": números viram "qualquer número" (S06E01 serve para S06E02 etc.).
+    const text = before.slice(r.start, r.end);
+    const literal = text.replace(/\d+/g, "").length;
+    const pattern = text
+      .split(/(\d+)/)
+      .map((part, k) => (k % 2 === 1 ? "\\d+" : part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")))
+      .join("");
     let touched = 0;
-    setNames((list) =>
-      list.map((x, k) => {
-        if (k === i) return value;
-        const from = anchorEnd ? Math.max(0, x.length - r.fromEnd - len) : Math.min(r.start, x.length);
-        const to = anchorEnd ? Math.max(0, x.length - r.fromEnd) : Math.min(r.start + len, x.length);
-        if (to <= from) return x;
-        touched++;
-        return x.slice(0, from) + x.slice(to);
-      }),
+    const next = names.map((x, k) => {
+      if (k === i) return value;
+      let best: { index: number; len: number } | null = null;
+      for (const m of x.matchAll(new RegExp(pattern, "g"))) {
+        const d = Math.abs(m.index - r.start);
+        // trechos curtos (quase só números) só valem perto da mesma posição, para não apagar o lugar errado
+        if (literal < 4 && d > 3) continue;
+        if (!best || d < Math.abs(best.index - r.start)) best = { index: m.index, len: m[0].length };
+      }
+      if (!best) return x;
+      touched++;
+      return x.slice(0, best.index) + x.slice(best.index + best.len);
+    });
+    setNames(next);
+    const total = names.length - 1;
+    setNote(
+      touched === 0
+        ? "Nenhum outro episódio tinha esse trecho, então só este mudou."
+        : `Apagado também em ${touched} de ${total} outro(s) episódio(s)${touched < total ? " (nos demais o trecho é diferente e foi mantido)" : ""}. Confira e salve.`,
     );
-    setNote(`Apagado também em ${touched} outro(s) episódio(s). Confira e salve.`);
   }
 
   const empty = names.filter((n) => !n.trim()).length;
@@ -87,7 +100,7 @@ export function SeasonNamesEditor({
           {together ? "Apagar em conjunto: ATIVADO" : "Apagar em conjunto: desativado"}
         </button>
         <p className="min-w-40 flex-1 text-xs text-zinc-400">
-          Ativado: o que você apagar em um episódio some, na mesma posição, de todos os outros da temporada.
+          Ativado: o trecho que você apagar em um episódio também é apagado dos outros que tiverem o mesmo trecho (números diferentes, como S06E01 e S06E02, contam como iguais).
         </p>
         <button type="button" onClick={() => { setNames(episodes.map((e) => e.name)); setNote("Nomes restaurados."); }} className="text-xs text-zinc-400 underline">
           Restaurar nomes originais
