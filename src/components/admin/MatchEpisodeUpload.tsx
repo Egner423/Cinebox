@@ -8,10 +8,10 @@ import type { PickedVideo } from "@/lib/nativeUpload";
 
 export type MatchEpisode = { id: string; season: number; number: number; name: string; hasVideo: boolean };
 
-/** Descobre temporada/episódio pelo nome do arquivo: "S01E05", "1x05", "Temporada 1 Episódio 5", "Ep 05", "- 05". */
+/** Descobre temporada/episódio pelo nome do arquivo: "S01E05", "T1E5", "1x05", "Temporada 1 Episódio 5", "Ep 05", "- 05". */
 export function parseEpisodeName(file: string): { season: number | null; episode: number | null } {
   const base = file.replace(/\.[^.]+$/, "").replace(/[_]+/g, " ");
-  let m = base.match(/s(\d{1,2})\s*[-. ]?\s*e(\d{1,3})/i);
+  let m = base.match(/(?<![a-z])[st](\d{1,2})\s*[-. ]?\s*e(\d{1,3})/i);
   if (m) return { season: Number(m[1]), episode: Number(m[2]) };
   m = base.match(/\b(\d{1,2})x(\d{1,3})\b/i);
   if (m) return { season: Number(m[1]), episode: Number(m[2]) };
