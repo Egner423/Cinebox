@@ -1,8 +1,14 @@
 name: Gerar APK Android
 
-# Roda manualmente: Actions > "Gerar APK Android" > Run workflow.
-# Informe o endereço https do site publicado do CINEBOX.
+# Roda sozinho sempre que algo do app Android muda (pasta android, capacitor-www ou capacitor.config.ts),
+# para o APK do site ficar sempre igual ao código. Também dá para rodar manualmente.
 on:
+  push:
+    branches: [main]
+    paths:
+      - "android/**"
+      - "capacitor-www/**"
+      - "capacitor.config.ts"
   workflow_dispatch:
     inputs:
       server_url:
@@ -12,6 +18,10 @@ on:
 
 permissions:
   contents: write
+
+concurrency:
+  group: apk
+  cancel-in-progress: false
 
 jobs:
   apk:
@@ -38,7 +48,7 @@ jobs:
       - run: npm ci
       - name: Sincronizar projeto Android
         env:
-          CAP_SERVER_URL: ${{ inputs.server_url }}
+          CAP_SERVER_URL: ${{ inputs.server_url || 'https://cinebox-oficial.vercel.app' }}
           CAP_APP_VERSION: ${{ github.run_number }}
         run: npx cap sync android
       - name: Numerar a versão do app
@@ -62,7 +72,7 @@ jobs:
         run: |
           cp android/app/build/outputs/apk/debug/app-debug.apk CINEBOX.apk
           TAG="apk-${{ github.run_number }}"
-          gh release create "$TAG" CINEBOX.apk --title "CINEBOX APK $TAG" --notes "APK de instalação do CINEBOX (assinado com chave de depuração). Apontando para ${{ inputs.server_url }}"
+          gh release create "$TAG" CINEBOX.apk --title "CINEBOX APK $TAG" --notes "APK de instalação do CINEBOX (assinado com chave de depuração). Apontando para ${{ inputs.server_url || 'https://cinebox-oficial.vercel.app' }}"
 
       - name: Publicar o APK no site (link de download direto, usado na TV)
         run: |
