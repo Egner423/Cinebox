@@ -9,6 +9,14 @@ const nextConfig: NextConfig = {
       },
     },
   },
+  // O APK e o número da versão nunca ficam em cache: quem baixa sempre recebe o mais novo.
+  async headers() {
+    const fresh = [{ key: "Cache-Control", value: "no-store, max-age=0, must-revalidate" }];
+    return [
+      { source: "/CINEBOX.apk", headers: fresh },
+      { source: "/apk-version.json", headers: fresh },
+    ];
+  },
   images: {
     remotePatterns: [
       { protocol: "https", hostname: "*.supabase.co", pathname: "/storage/v1/object/public/**" },
