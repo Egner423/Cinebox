@@ -142,6 +142,7 @@ public class BgUploadPlugin extends Plugin {
             j.put("state", o.optString("state"));
             j.put("pct", o.optInt("pct"));
             j.put("error", o.optString("error", ""));
+            j.put("note", o.optString("note", ""));
             arr.put(j);
         }
         JSObject res = new JSObject();

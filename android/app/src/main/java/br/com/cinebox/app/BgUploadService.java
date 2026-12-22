@@ -247,12 +247,22 @@ public class BgUploadService extends Service {
                         p.setRequestProperty("Upload-Offset", String.valueOf(offset));
                         p.setFixedLengthStreamingMode(len);
                         long sentInChunk = 0;
+                        long lastTick = 0;
                         try (OutputStream out = p.getOutputStream()) {
                             while (sentInChunk < len) {
                                 int r = in.read(buf, 0, (int) Math.min(buf.length, len - sentInChunk));
                                 if (r < 0) throw new IOException("O arquivo terminou antes do esperado.");
                                 out.write(buf, 0, r);
                                 sentInChunk += r;
+                                long now = System.currentTimeMillis();
+                                if (now - lastTick > 1000) {
+                                    lastTick = now;
+                                    int live = (int) ((offset + sentInChunk) * 100 / Math.max(1, size));
+                                    try {
+                                        BgUploadStore.update(this, id, new JSONObject().put("pct", live).put("note", ""));
+                                    } catch (JSONException ignored) {
+                                    }
+                                }
                             }
                         }
                         int pc = p.getResponseCode();
@@ -275,7 +285,9 @@ public class BgUploadService extends Service {
             } catch (CancelledException e) {
                 throw e;
             } catch (IOException e) {
-                if (failures >= delays.length) throw new IOException("O envio falhou. Verifique a internet e tente de novo.");
+                String why = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
+                if (failures >= delays.length) throw new IOException("O envio falhou (" + why + "). Verifique a internet e tente de novo.");
+                set(id, "note", "Tentativa " + (failures + 1) + " de " + delays.length + " falhou: " + why);
                 updateNotification("Sem conexão… tentando de novo", 0);
                 try {
                     Thread.sleep(delays[failures]);

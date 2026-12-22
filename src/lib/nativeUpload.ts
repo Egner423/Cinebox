@@ -1,5 +1,5 @@
 export type PickedVideo = { name: string; size: number; file?: File; uri?: string; mime?: string };
-export type NativeJobState = { id: string; state: string; pct: number; error: string };
+export type NativeJobState = { id: string; state: string; pct: number; error: string; note?: string };
 
 type CapacitorLike = {
   isNativePlatform?: () => boolean;

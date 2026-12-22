@@ -24,6 +24,7 @@ export type Job = {
   encode: number;
   ticket?: BunnyUploadTicket;
   error?: string;
+  note?: string;
   canRetry?: boolean;
 };
 
@@ -246,7 +247,7 @@ export function UploadQueueProvider({ children }: { children: React.ReactNode })
         if (!n) {
           patch(j.id, { phase: "interrupted", error: undefined });
         } else if (n.state === "queued" || n.state === "uploading") {
-          if (j.phase !== "uploading" || j.pct !== n.pct) patch(j.id, { phase: "uploading", pct: n.pct });
+          if (j.phase !== "uploading" || j.pct !== n.pct || j.note !== (n.note || undefined)) patch(j.id, { phase: "uploading", pct: n.pct, note: n.note || undefined });
         } else if (n.state === "attached") {
           patch(j.id, { phase: "processing", pct: 100 });
           void nativeRemove(j.id);
@@ -393,6 +394,7 @@ export function UploadQueueProvider({ children }: { children: React.ReactNode })
                   {j.phase === "uploading" && (
                     <>
                       <p className="mt-1 text-xs text-zinc-400">Enviando… {j.pct}%</p>
+                      {j.note && <p className="mt-1 text-xs text-amber-300">{j.note}</p>}
                       <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-white/10">
                         <div className="h-full bg-gradient-to-r from-gold-300 to-gold-600 transition-all" style={{ width: `${j.pct}%` }} />
                       </div>
