@@ -28,16 +28,13 @@ jobs:
           java-version: 21
       - name: Aceitar licenças do Android SDK (já vem instalado no GitHub)
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
-      - name: Chave de assinatura fixa (guardada no cache privado do GitHub; permite atualizar o app por cima)
-        uses: actions/cache@v4
-        with:
-          path: ~/.android/debug.keystore
-          key: cinebox-keystore-v1
-      - name: Chave de assinatura do segredo (tem prioridade sobre o cache)
+      - name: Chave de assinatura fixa do CINEBOX (segredo do GitHub)
         env:
           KS: ${{ secrets.CINEBOX_KEYSTORE_B64 }}
         run: |
-          if [ -n "$KS" ]; then mkdir -p ~/.android && echo "$KS" | base64 -d > ~/.android/debug.keystore && echo "Usando a chave do segredo"; fi
+          if [ -z "$KS" ]; then echo "ERRO: o segredo CINEBOX_KEYSTORE_B64 não existe. Sem ele o APK sairia com chave aleatória e não instalaria por cima." >&2; exit 1; fi
+          echo "$KS" | base64 -d > "$RUNNER_TEMP/cinebox.jks"
+          echo "CINEBOX_KS_FILE=$RUNNER_TEMP/cinebox.jks" >> "$GITHUB_ENV"
       - run: npm ci
       - name: Sincronizar projeto Android
         env:
@@ -51,6 +48,10 @@ jobs:
       - name: Compilar APK
         working-directory: android
         run: ./gradlew assembleDebug --no-daemon
+      - name: Conferir a assinatura do APK (impressão digital deve ser sempre a mesma)
+        run: |
+          AS=$(ls $ANDROID_HOME/build-tools/*/apksigner | tail -1)
+          "$AS" verify --print-certs android/app/build/outputs/apk/debug/app-debug.apk | grep -i "SHA-256\|Signer #1 certificate DN"
       - uses: actions/upload-artifact@v4
         with:
           name: cinebox-apk

@@ -6,11 +6,7 @@ import { usePathname } from "next/navigation";
 import { getBrowserClient } from "@/lib/supabase/browser";
 import { Download, Sparkles } from "lucide-react";
 
-/**
- * Endereço de download aberto no navegador do celular (e não dentro do app): o app só abre fora dele
- * endereços de OUTRO domínio. Por isso o APK é chamado pelo domínio antigo, que continua apontando para o mesmo site.
- */
-const APK_EXTERNAL = "https://cinebox-egne1.vercel.app/CINEBOX.apk";
+import { apkUrlForApp } from "@/lib/apk";
 
 /** No app instalado: se existe um APK mais novo que o do aparelho, mostra uma janela para instalar a nova versão. */
 export function UpdateNotice() {
@@ -86,7 +82,7 @@ export function UpdateNotice() {
           Seu login e seus dados continuam.
         </p>
         <a
-          href={APK_EXTERNAL}
+          href={apkUrlForApp(navigator.userAgent)}
           onClick={required ? undefined : () => window.setTimeout(dismiss, 1500)}
           className="mt-5 flex items-center justify-center gap-2 rounded-full bg-gradient-to-r from-gold-300 to-gold-600 px-6 py-3.5 text-base font-bold text-black active:scale-95"
         >

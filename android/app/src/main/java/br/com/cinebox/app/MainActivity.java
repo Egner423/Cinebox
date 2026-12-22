@@ -76,6 +76,13 @@ public class MainActivity extends BridgeActivity {
         if (getBridge() != null) {
             final WebView ow = getBridge().getWebView();
             ow.addJavascriptInterface(new OfflinePlugin.Js(getApplicationContext()), "CBOffline");
+            // Downloads de arquivos (ex.: o APK): entrega ao navegador do celular, que sabe baixar.
+            ow.setDownloadListener((url, userAgent, contentDisposition, mimetype, contentLength) -> {
+                try {
+                    startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW, Uri.parse(url)));
+                } catch (Exception ignored) {
+                }
+            });
             getBridge().setWebViewClient(new BridgeWebViewClient(getBridge()) {
                 @Override
                 public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
