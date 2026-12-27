@@ -31,6 +31,10 @@ export const metadata: Metadata = {
   title: { default: "CINEBOX | Filmes e séries", template: "%s | CINEBOX" },
   description: "CINEBOX: sua plataforma de filmes e séries.",
   applicationName: "CINEBOX",
+  // iPhone: "Adicionar à Tela de Início" abre o site como app, em tela cheia.
+  icons: { apple: "/icons/180" },
+  appleWebApp: { capable: true, title: "CINEBOX", statusBarStyle: "black" },
+  formatDetection: { telephone: false },
   openGraph: { siteName: "CINEBOX", type: "website", locale: "pt_BR" },
 };
 

@@ -5,7 +5,7 @@ import { ShareApp } from "@/components/ShareApp";
 
 export const metadata: Metadata = {
   title: "Baixar o app",
-  description: "Instale o app CINEBOX no celular Android ou na TV (Android TV, Google TV, Fire TV).",
+  description: "Instale o app CINEBOX no celular Android, no iPhone ou na TV (Android TV, Google TV, Fire TV).",
 };
 
 export default function BaixarPage() {
@@ -54,6 +54,21 @@ export default function BaixarPage() {
           <li>Abra o arquivo baixado e, se o celular pedir, permita instalar de fonte desconhecida.</li>
           <li>Toque em <b>Instalar</b>.</li>
         </ol>
+      </section>
+
+      <section className="mt-6 rounded-2xl border border-white/10 bg-ink-800 p-5">
+        <h2 className="flex items-center gap-2 font-display text-lg text-gold-300">
+          <Smartphone size={18} /> Instalar no iPhone
+        </h2>
+        <ol className="mt-3 list-decimal space-y-2 pl-5 text-sm text-zinc-300">
+          <li>Abra este site no <b>Safari</b> (não funciona pelo Chrome do iPhone).</li>
+          <li>Toque no botão <b>Compartilhar</b> (quadrado com uma seta para cima, embaixo da tela).</li>
+          <li>Role e toque em <b>Adicionar à Tela de Início</b>, depois em <b>Adicionar</b>.</li>
+          <li>Abra o <b>CINEBOX</b> pelo novo ícone na tela inicial. Ele abre em tela cheia, como um app.</li>
+        </ol>
+        <p className="mt-3 text-xs text-zinc-500">
+          No iPhone não há download offline nem envio de vídeo com o app fechado. Assistir, login, lista e o resto funcionam normalmente.
+        </p>
       </section>
     </main>
   );

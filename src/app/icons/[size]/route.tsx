@@ -1,6 +1,6 @@
 import { ImageResponse } from "next/og";
 
-const ALLOWED = new Set([192, 512]);
+const ALLOWED = new Set([180, 192, 512]);
 
 export async function GET(_req: Request, ctx: RouteContext<"/icons/[size]">) {
   const { size: raw } = await ctx.params;
